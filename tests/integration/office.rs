@@ -1088,6 +1088,36 @@ async fn a_lead_starts_agents_and_finishes_tasks_without_a_tool() {
     assert_eq!(statuses().await, ["planning", "done", "done"]);
 }
 
+/// A folder can have agent files of its own, such as `.claude/agents/qa.md`.
+#[tokio::test]
+async fn an_agent_that_is_started_as_a_role_does_that_work() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    chat.prompt("/office Build the pricing page").await;
+    for (call, role, name) in [
+        // The role decides, although the words fit Lea and she is free.
+        ("toolu_1", "frontend", "Ben"),
+        ("toolu_2", "Frontend-Developer", "Ben"),
+        ("toolu_3", "backend-architect", "Lea"),
+        // Nobody has this role, so the free one with the better fit does it.
+        ("toolu_4", "gardener", "Lea"),
+    ] {
+        let input = json!({
+            "subagent_type":role, "description":format!("Prices {call}"),
+            "prompt":"Let the server read them from the database.",
+        });
+        let given = chat.starts(call, input).await;
+        let prompt = given["prompt"].as_str().unwrap();
+        assert!(prompt.starts_with(&format!("You are {name}")), "{prompt}");
+        assert_eq!(given["subagent_type"], role, "its own file stays in use");
+    }
+}
+
 #[tokio::test]
 async fn a_plain_chat_shows_its_work_and_leaves_the_board_alone() {
     let instance = Instance::with_office().await;

@@ -17,6 +17,8 @@ use crate::{
 
 /// How much of a task's text is searched for words about the kind of work.
 const SEARCHED_CHARS: usize = 1_000;
+/// Words of roles that say nothing about the work.
+const COMMON_IN_ROLES: [&str; 6] = ["and", "for", "the", "general", "developer", "engineer"];
 
 /// One piece of work of one agent.
 #[derive(Debug)]
@@ -466,10 +468,10 @@ pub(super) struct Wanted<'a> {
     pub prompt: &'a str,
 }
 
-/// Picks the agent who plays a new subagent: the one it is started as, the one
-/// the task is assigned to, one that is named, or else the free agent of the
-/// team whose kind of work fits best. A lead gets work of its own only in a
-/// team without others.
+/// Picks the agent who plays a new subagent: the one it is started as, by its
+/// handle or by a role such as `qa`, the one the task is assigned to, one that
+/// is named, or else the free agent of the team whose kind of work fits best.
+/// A lead gets work of its own only in a team without others.
 pub(super) fn choose(
     connection: &Connection,
     agents: &[Agent],
@@ -479,6 +481,27 @@ pub(super) fn choose(
 ) -> AppResult<Agent> {
     let handle = |agent: &&Agent| agent.handle.eq_ignore_ascii_case(wanted.subagent_type);
     if let Some(agent) = agents.iter().find(handle) {
+        return Ok(agent.clone());
+    }
+    let mut open = connection.prepare_cached(
+        "SELECT COUNT(*) FROM office_runs WHERE agent_id=?1 AND ended_at IS NULL",
+    )?;
+    // From the last seat to the first, because the last of equals wins below.
+    let mut team: Vec<(&Agent, i64)> = Vec::new();
+    for agent in agents.iter().rev() {
+        if agent.team_id == team_id && !agent.is_lead() {
+            let busy = open.query_row([&agent.id], |row| row.get(0))?;
+            team.push((agent, busy));
+        }
+    }
+    let role = fold(wanted.subagent_type);
+    let role: Vec<&str> = words_in(&role).map(|(_, word)| word).collect();
+    let by_role = team
+        .iter()
+        .map(|(agent, busy)| (fit(agent, &role), -busy, *agent))
+        .filter(|(fits, ..)| *fits > 0)
+        .max_by_key(|(fits, free, _)| (*fits, *free));
+    if let Some((.., agent)) = by_role {
         return Ok(agent.clone());
     }
     if let Some(task) = task {
@@ -510,38 +533,26 @@ pub(super) fn choose(
         .collect();
     let text = fold(&text);
     let words: Vec<&str> = words_in(&text).map(|(_, word)| word).collect();
-    let mut open = connection.prepare_cached(
-        "SELECT COUNT(*) FROM office_runs WHERE agent_id=?1 AND ended_at IS NULL",
-    )?;
-    let mut best: Option<(i64, i64, &Agent)> = None;
-    for agent in agents {
-        if agent.team_id != team_id || agent.is_lead() {
-            continue;
-        }
-        let busy: i64 = open.query_row([&agent.id], |row| row.get(0))?;
-        let fits = fit(agent, &words);
-        // Fewer open runs first, then the better fit, then the lower seat.
-        if best.is_none_or(|(least, most, _)| busy < least || (busy == least && fits > most)) {
-            best = Some((busy, fits, agent));
-        }
-    }
-    match best {
-        Some((_, _, agent)) => Ok(agent.clone()),
-        None => agents
-            .iter()
-            .find(|agent| agent.team_id == team_id && agent.is_lead())
-            .cloned()
-            .ok_or(AppError::NotFound { resource: "office" }),
-    }
+    // Fewer open runs first, then the better fit, then the lower seat.
+    team.iter()
+        .max_by_key(|(agent, busy)| (-busy, fit(agent, &words)))
+        .map(|(agent, _)| *agent)
+        .or_else(|| {
+            let lead = |agent: &&Agent| agent.team_id == team_id && agent.is_lead();
+            agents.iter().find(lead)
+        })
+        .cloned()
+        .ok_or(AppError::NotFound { resource: "office" })
 }
 
-/// How well the words of a task fit an agent's kind of work and role.
+/// How well words, such as those of a task, fit an agent's kind of work and
+/// role.
 fn fit(agent: &Agent, words: &[&str]) -> i64 {
     let kind = Kind::parse(&agent.kind).map_or(&[][..], Kind::words);
     let role = fold(&agent.role);
     let role: Vec<&str> = words_in(&role)
         .map(|(_, word)| word)
-        .filter(|word| word.len() > 3 && *word != "developer" && *word != "engineer")
+        .filter(|word| word.len() > 2 && !COMMON_IN_ROLES.contains(word))
         .collect();
     let count = |known: &[&str]| known.iter().filter(|word| words.contains(word)).count() as i64;
     count(kind) + 2 * count(&role)

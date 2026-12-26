@@ -260,6 +260,10 @@ one. While it is open, it also takes your orders from the **Office** page. In an
 office with several teams, each team has a chat of its own: name the team first,
 such as `/office Marketing`.
 
+The lead can also start agents of your own from `.claude/agents/`. The office
+shows each one as the team's agent with that name or role: `designer` as the
+designer, `qa` as the tester.
+
 Everyone connects their own folders, on each computer that they work on. Your
 orders go only to your own chats.
 

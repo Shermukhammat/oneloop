@@ -41,6 +41,17 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    const ALL: [Self; 8] = [
+        Self::Lead,
+        Self::Design,
+        Self::Frontend,
+        Self::Backend,
+        Self::Mobile,
+        Self::Testing,
+        Self::Writing,
+        Self::Other,
+    ];
+
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Lead => "lead",
@@ -55,27 +66,17 @@ impl Kind {
     }
 
     pub(super) fn parse(name: &str) -> Option<Self> {
-        [
-            Self::Lead,
-            Self::Design,
-            Self::Frontend,
-            Self::Backend,
-            Self::Mobile,
-            Self::Testing,
-            Self::Writing,
-            Self::Other,
-        ]
-        .into_iter()
-        .find(|kind| kind.as_str() == name)
+        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
 
-    /// Words in a task's text that ask for this kind of work.
+    /// Words in a task's text, or in the name of a role, that ask for this kind
+    /// of work.
     pub(super) const fn words(self) -> &'static [&'static str] {
         match self {
             Self::Lead | Self::Other => &[],
             Self::Design => &[
-                "design", "mockup", "ui", "ux", "logo", "icon", "icons", "layout", "style",
-                "styles", "colors", "colours", "figma",
+                "design", "designer", "mockup", "ui", "ux", "logo", "icon", "icons", "layout",
+                "style", "styles", "colors", "colours", "figma",
             ],
             Self::Frontend => &[
                 "frontend",
@@ -117,7 +118,9 @@ impl Kind {
                 "test",
                 "tests",
                 "testing",
+                "tester",
                 "qa",
+                "reviewer",
                 "verify",
                 "regression",
                 "e2e",
@@ -134,6 +137,8 @@ impl Kind {
                 "translate",
                 "translation",
                 "write",
+                "writer",
+                "copywriter",
             ],
         }
     }
@@ -403,6 +408,32 @@ mod tests {
         assert_eq!(clean("👍👍👍", 6), "👍👍👍");
         assert_eq!(clean_line(" a\n  b\tc ", 10), "a b c");
         crate::text::exact(&clean("x\r\u{85}\u{2066}y", 10), "body", 10).unwrap();
+    }
+
+    #[test]
+    fn the_name_of_an_agent_file_tells_its_kind_of_work() {
+        for (kind, names) in [
+            (Kind::Design, ["designer", "ui-designer", "ux-expert"]),
+            (
+                Kind::Frontend,
+                ["frontend", "react-expert", "web-developer"],
+            ),
+            (
+                Kind::Backend,
+                ["backend", "api-developer", "database-admin"],
+            ),
+            (Kind::Mobile, ["mobile", "flutter-expert", "ios-developer"]),
+            (Kind::Testing, ["qa", "test-runner", "code-reviewer"]),
+            (Kind::Writing, ["copywriter", "docs-writer", "translation"]),
+        ] {
+            for name in names {
+                let asked: Vec<Kind> = Kind::ALL
+                    .into_iter()
+                    .filter(|kind| name.split('-').any(|word| kind.words().contains(&word)))
+                    .collect();
+                assert_eq!(asked, [kind], "{name}");
+            }
+        }
     }
 
     #[test]
