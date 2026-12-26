@@ -1789,7 +1789,8 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     write(servers, "{ not json");
 
     // Programs as a computer with Windows has them. Its python3 only offers to
-    // install one, and `wslpath` tells where Windows finds a folder.
+    // install one, `wslpath` tells where Windows finds a folder, and a folder
+    // stays as long as a program has one of its files open.
     let programs = instance.root.path().join("programs");
     std::fs::create_dir(&programs).unwrap();
     let program = |name: &str, line: &str| {
@@ -1800,6 +1801,14 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     program("python3", "exit 49");
     program("python", r#"PATH=${PATH#*:} exec python3 "$@""#);
     program("wslpath", r"printf '%s\n' 'C:\Users\mia\my app'");
+    program(
+        "rm",
+        r#"case $* in -rf*.claude/office)
+          ! ls -l /proc/[0-9]*/fd 2>/dev/null | grep -qF "$(pwd -P)/.claude/office/" || exit 1
+        esac
+        PATH=${PATH#*:} exec rm "$@""#,
+    );
+    program("sleep", "PATH=${PATH#*:} exec sleep 0.05");
     let path = format!("{}:{}", programs.display(), std::env::var("PATH").unwrap());
     let run = async |command: String, input: &str| {
         let folder = folder.clone();
@@ -1918,9 +1927,10 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         .as_str()
         .unwrap()
         .to_owned();
-    let event =
-        json!({"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt":"/office Hello"});
-    let (code, answer, _) = run(told.clone(), &event.to_string()).await;
+    let prompt =
+        json!({"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt":"/office Hello"})
+            .to_string();
+    let (code, answer, _) = run(told.clone(), &prompt).await;
     let answer: Value = serde_json::from_str(&answer).unwrap();
     let brief = answer["hookSpecificOutput"]["additionalContext"]
         .as_str()
@@ -1940,16 +1950,20 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
 
     // It ends with the Claude Code that reads what it prints. On Windows a
     // script can't see which program started it.
+    let start_waiter = |output: std::io::PipeWriter| {
+        let mut waiter = std::process::Command::new("sh")
+            .args(["-c", &wait])
+            .env("CLAUDE_PROJECT_DIR", &folder)
+            .stdin(std::process::Stdio::piped())
+            .stdout(output)
+            .spawn()
+            .unwrap();
+        std::io::Write::write_all(&mut waiter.stdin.take().unwrap(), event.as_bytes()).unwrap();
+        waiter
+    };
     let (reader, output) = std::io::pipe().unwrap();
     drop(reader);
-    let mut waiter = std::process::Command::new("sh")
-        .args(["-c", &wait])
-        .env("CLAUDE_PROJECT_DIR", &folder)
-        .stdin(std::process::Stdio::piped())
-        .stdout(output)
-        .spawn()
-        .unwrap();
-    std::io::Write::write_all(&mut waiter.stdin.take().unwrap(), event.as_bytes()).unwrap();
+    let mut waiter = start_waiter(output);
     let ended = async {
         while waiter.try_wait().unwrap().is_none() {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -1964,9 +1978,18 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     instance
         .ok("mia", "office.disconnect", connection, None)
         .await;
-    for command in [told, wait] {
+    for command in [told.clone(), wait.clone()] {
         let (code, words, error) = run(command, &event).await;
         assert_eq!((code, words.trim(), error.as_str()), (0, "", ""));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _open = std::fs::File::open(folder.join(".claude/office/wait.sh")).unwrap();
+        let (code, _, error) = run("sh .claude/office/remove.sh".into(), "").await;
+        assert!(
+            code == 1 && error.contains("then delete .claude/office."),
+            "{error}"
+        );
     }
     let (code, _, error) = run("sh .claude/office/remove.sh".into(), "").await;
     assert_eq!(code, 0, "{error}");
@@ -1984,7 +2007,40 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     let (code, _, error) = run(command().await, "").await;
     assert_eq!(code, 0, "{error}");
     assert!(read(settings)["hooks"].is_object() && read(servers)["mcpServers"].is_object());
-    let (code, _, error) = run("sh .claude/office/remove.sh".into(), "").await;
+
+    // On its way out it waits for a chat that waits for orders.
+    let (code, _, error) = run(told, &prompt).await;
     assert_eq!(code, 0, "{error}");
+    let (_reader, output) = std::io::pipe().unwrap();
+    let mut waiter = start_waiter(output);
+    let removed = async {
+        #[cfg(target_os = "linux")]
+        while !std::fs::read_dir(format!("/proc/{}/fd", waiter.id()))
+            .unwrap()
+            .flatten()
+            .any(|open| std::fs::read_link(open.path()).is_ok_and(|file| file.ends_with("wait.sh")))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let disconnected = async {
+            while folder.join(".claude/office/headers.txt").exists() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            let connection = json!({"connectionId":instance.page().await["connections"][0]["id"]});
+            instance
+                .ok("mia", "office.disconnect", connection, None)
+                .await;
+        };
+        tokio::join!(run("sh .claude/office/remove.sh".into(), ""), disconnected).0
+    };
+    let removed = tokio::time::timeout(Duration::from_secs(20), removed).await;
+    let (code, words, error) = removed.expect("the key goes first, so the chat gives up");
+    assert_eq!(code, 0, "{error}");
+    #[cfg(target_os = "linux")]
+    assert!(
+        words.starts_with("A Claude Code chat still uses the files here."),
+        "{words}"
+    );
     assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    assert_eq!(waiter.wait().unwrap().code(), Some(0));
 }

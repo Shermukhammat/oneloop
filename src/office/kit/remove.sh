@@ -11,6 +11,23 @@ take_out() {
 }
 take_out .claude/settings.local.json .claude/office/settings.json || exit 1
 take_out .mcp.json .claude/office/mcp.json || exit 1
-rm -rf .claude/skills/office .claude/office
-rmdir .claude/skills .claude 2>/dev/null
-echo 'The office is out of this folder. Disconnect it on the office page too, so its key stops working.'
+# Windows may keep the folder of an open file, and a shell keeps its script
+# open. So a shell without a script deletes this one. A chat that waits for
+# orders has one open too, until it asks again and finds no key.
+exec sh -c '
+  rm -f .claude/office/headers.*
+  tries=0
+  until rm -rf .claude/skills/office .claude/office 2>/dev/null; do
+    tries=$((tries + 1))
+    case $tries in
+      1) echo "A Claude Code chat still uses the files here. This takes a minute at most." ;;
+      20)
+        echo "Close the Claude Code chats of this folder, then delete .claude/office." >&2
+        exit 1
+        ;;
+    esac
+    sleep 4
+  done
+  rmdir .claude/skills .claude 2>/dev/null
+  echo "The office is out of this folder. Disconnect it on the office page too, so its key stops working."
+'
