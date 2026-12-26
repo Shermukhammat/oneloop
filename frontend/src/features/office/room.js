@@ -34,7 +34,7 @@ const DESK_THINGS = Object.freeze({
  */
 
 /**
- * Joins pieces of the kit into one geometry and paints the parts that take a colour.
+ * Joins pieces of the kit into one geometry and paints the parts that take a color.
  * @param {import('./glb.js').Model} kit
  * @param {Piece[]} pieces
  * @param {string} office
@@ -218,28 +218,17 @@ export function createRoom({ renderer, kit, plan, owners, brand, teams, labels }
     mesh.position.set(along(board), 0, 0.03); mesh.receiveShadow = true; walls.hang(board.wall, mesh);
     return { ink, map, mesh };
   });
-  const signHeight = 0.90, layers = 9;
-  /** @type {CanvasTexture[]} */
-  let signMaps = [];
-  const plates = plan.teams.map(({ sign }) => {
-    const hung = new Group(), plate = keep(new PlaneGeometry(sign.width, signHeight)); hung.position.set(along(sign), 2.12, 0.066);
-    const letters = clip(new MeshLambertMaterial({ alphaTest: 0.5, alphaToCoverage: true, emissive: '#ffffff', emissiveIntensity: 0.25 })), raised = new InstancedMesh(plate, letters, layers), tone = new Color();
+  const signHeight = 0.90, signMiddle = 2.12, layers = 9;
+  const plates = plan.teams.map(({ sign }, i) => {
+    // the first room carries the office's own name; the others say whose room it is
+    const own = i > 0 ? teams[i] : null, { face, glow, wide, high } = nameSign({ name: own?.name ?? brand.name, logo: i === 0 ? brand.logo : null, accent: own?.accent ?? brand.accent, width: sign.width, height: signHeight });
+    const front = keep(texture(face)), hung = new Group(), plate = keep(new PlaneGeometry(sign.width, signHeight)); hung.position.set(along(sign), signMiddle, 0.066);
+    const letters = clip(new MeshLambertMaterial({ map: front, alphaTest: 0.5, alphaToCoverage: true, emissive: '#ffffff', emissiveMap: front, emissiveIntensity: 0.25 })), raised = new InstancedMesh(plate, letters, layers), tone = new Color();
     for (let k = 0; k < layers; k++) { raised.setMatrixAt(k, new Matrix4().makeTranslation(0, 0, 0.012 + k * 0.0036)); raised.setColorAt(k, tone.setScalar(k === layers - 1 ? 1 : 0.42 + 0.022 * k)); }
-    const haze = clip(new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: NormalBlending, opacity: 0.5 })), halo = new Mesh(plate, haze); halo.position.z = 0.004; halo.renderOrder = 1;
+    const haze = clip(new MeshBasicMaterial({ map: keep(texture(glow, 2)), transparent: true, depthWrite: false, blending: NormalBlending, opacity: 0.5 })), halo = new Mesh(plate, haze); halo.position.z = 0.004; halo.renderOrder = 1;
     hung.add(raised, halo); walls.hang(sign.wall, hung); owned.push(raised);
-    return { letters, haze, width: sign.width };
+    return { letters, haze, name: { wall: /** @type {import('./walls.js').Outer} */ (walls.outer.find(({ side }) => side === sign.wall)), x: sign.x, y: signMiddle, z: sign.z, turn: sign.turn, wide, high } };
   });
-  function setBrand(/** @type {Brand} */ next, /** @type {TeamName[]} */ names) {
-    for (const map of signMaps) map.dispose();
-    signMaps = [];
-    plates.forEach((plate, i) => {
-      // the first room carries the office's own name; the others say whose room it is
-      const own = names[i], { face, glow } = nameSign({ name: i === 0 || !own ? next.name : own.name, logo: i === 0 ? next.logo : null, accent: i === 0 ? next.accent : own?.accent ?? next.accent, width: plate.width, height: signHeight });
-      const front = texture(face), behind = texture(glow, 2);
-      signMaps.push(front, behind); plate.letters.map = plate.letters.emissiveMap = front; plate.haze.map = behind; plate.letters.needsUpdate = plate.haze.needsUpdate = true;
-    });
-  }
-  setBrand(brand, teams);
 
   // the pad lights up while somebody appears on it
   const beam = keep(new MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
@@ -283,8 +272,9 @@ export function createRoom({ renderer, kit, plan, owners, brand, teams, labels }
 
   let played = 0;
   return {
-    group, chairs, turnChair, setBrand, setTime, walls,
-    get time() { return time; },
+    group, chairs, turnChair, setTime, walls,
+    /** Where the names are on the walls, and how big. */
+    names: plates.map(plate => plate.name),
     /** @param {number} seat @param {string} kind @param {number} scroll */
     setScreen(seat, kind, scroll, on = 1) { setMonitor(seat, kind, scroll, on); },
     /** Lets the games run while somebody plays them. @param {number} dt @param {boolean[]} arcade @param {boolean} tv */
@@ -298,7 +288,7 @@ export function createRoom({ renderer, kit, plan, owners, brand, teams, labels }
     /** @param {number} team @param {import('./paint.js').WallColumn[]} columns */
     setBoard(team, columns) { const board = boards[team]; if (board) { taskWall(board.ink, columns); board.map.needsUpdate = true; } },
     setClock(/** @type {Date} */ now) { const minutes = now.getMinutes() + now.getSeconds() / 60; hands[1].rotation.z = -minutes / 60 * Math.PI * 2; hands[0].rotation.z = -((now.getHours() % 12) + minutes / 60) / 12 * Math.PI * 2; },
-    dispose() { for (const map of signMaps) map.dispose(); for (const thing of owned) thing.dispose(); chairs.dispose(); for (const mesh of displays) mesh.dispose(); walls.dispose(); sun.dispose(); },
+    dispose() { for (const thing of owned) thing.dispose(); chairs.dispose(); for (const mesh of displays) mesh.dispose(); walls.dispose(); sun.dispose(); },
   };
 }
 

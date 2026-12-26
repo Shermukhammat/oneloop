@@ -192,6 +192,25 @@ export async function createScene(container, { models, theme, calm = false, onPi
   }
   function project(/** @type {Vector3} */ v) { v.project(camera); v.x = (v.x + 1) / 2 * width; v.y = (1 - v.y) / 2 * height; return v; }
 
+  /** The names on the walls as they are on the page, in short pieces because a wall runs aslant. Close up a name is too big for a tag to hide. */
+  function signs() {
+    /** @type {import('./tags.js').Box[]} */
+    const boxes = [];
+    if (!walk.on) for (const { wall, x, y, z, turn, wide, high } of room?.names ?? []) {
+      if (wall.sunk > 0.5) continue;
+      const piece = wide / 4;
+      for (let k = -2; k < 2; k++) {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const along of [k * piece, (k + 1) * piece]) for (const up of [-high / 2, high / 2]) {
+          project(p.set(x + Math.cos(turn) * along, y + up, z - Math.sin(turn) * along));
+          x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+        }
+        if (y1 - y0 < 70) boxes.push({ x: (x0 + x1) / 2, y: y1, wide: x1 - x0, high: y1 - y0 });
+      }
+    }
+    return boxes;
+  }
+
   /** Tags say more when there is room for it: on a wide page or close up. */
   function roomy() { const each = width / Math.sqrt(Math.max(4, cast?.actors.size ?? 0)) * Math.min(3, view.eye.zoom); tags.setSize(walk.on || each > 540 ? 'all' : each > 200 ? 'name' : 'icon'); }
 
@@ -217,7 +236,7 @@ export async function createScene(container, { models, theme, calm = false, onPi
     tags.follow([...(cast?.actors ?? [])].map(([id, actor]) => {
       const away = Math.hypot(actor.x - camera.position.x, actor.z - camera.position.z); project(actor.head(p));
       return { id, x: p.x, y: p.y, visible: actor.solid > 0.6 && away < near && p.z < 1 && p.x > 0 && p.x < width && p.y > 0 && p.y < height + 40 };
-    }), width, pace);
+    }), width, pace, signs());
   }
   function tick(/** @type {number} */ now) {
     running = requestAnimationFrame(tick);

@@ -36,7 +36,7 @@ export const blend = (/** @type {string} */ a, /** @type {string} */ b, /** @typ
   const x = rgb(a), y = rgb(b);
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
 };
-/** A quiet tint of a colour for a large surface: its hue, with a set lightness and at most the given strength. */
+/** A quiet tint of a color for a large surface: its hue, with a set lightness and at most the given strength. */
 export function tint(/** @type {string} */ hex, /** @type {number} */ light, /** @type {number} */ strength) {
   const [r, g, b] = rgb(hex).map(v => v / 255), high = Math.max(r, g, b), low = Math.min(r, g, b), span = high - low;
   const hue = span === 0 ? 0 : (high === r ? ((g - b) / span + 6) % 6 : high === g ? (b - r) / span + 2 : (r - g) / span + 4) * 60;
@@ -84,7 +84,7 @@ export function tiles() {
   return map;
 }
 
-/** The short threads of a carpet, 0.8 m square, for a colour to be laid over. */
+/** The short threads of a carpet, 0.8 m square, for a color to be laid over. */
 export function weave() {
   const size = 256, [canvas, g] = sheet(size, size), roll = dice(21);
   g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, size, size);
@@ -204,7 +204,7 @@ export function nameSign({ name, logo, accent, width, height }) {
   l.filter = `blur(${Math.round(0.030 * scale)}px)`; l.drawImage(face, 0, 0, glow.width, glow.height);
   l.filter = `blur(${Math.round(0.075 * scale)}px)`; l.globalAlpha = 0.8; l.drawImage(face, 0, 0, glow.width, glow.height);
   l.filter = 'none'; l.globalAlpha = 1; l.globalCompositeOperation = 'source-in'; l.fillStyle = '#ffd9a0'; l.fillRect(0, 0, glow.width, glow.height);
-  return { face, glow };
+  return { face, glow, wide: (tile + gap + wide) / scale, high: tile / scale };
 }
 
 /** A project's logo on a rounded tile, or its first letter when it has none. */
