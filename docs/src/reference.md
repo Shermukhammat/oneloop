@@ -289,12 +289,27 @@ Some emoji count as two characters.
 | Knowledge overview | 200 files, and 20,000 characters of the README |
 | Knowledge file | 100,000 characters. Headings and sections come from the first 1 MiB of a Markdown file, up to 5,000 sections, and from the first 1 KiB of each heading. One file is read at a time; a read that waits 5 seconds gets "try again" |
 
+**Office**
+
+| Limit | Value |
+| --- | --- |
+| Teams and agents | 8 teams in an office, 12 agents in a team |
+| Agent | Name 40 characters, role 60, instructions 1,000 |
+| Order, answer, or message between teams | 4,000 characters |
+| Orders that wait | 20 per person for each team |
+| Talk between teams | 12 messages since your last order; then they wait for you |
+| Connected folders | 40 per project, with commands that nobody has run yet |
+| Command that connects a folder | Works once, within 15 minutes |
+| A chat that goes silent | After 30 minutes its agents show as free, until it does something again |
+| Orders, answers and messages | Removed after 90 days. Reports stay with their tasks |
+| Logo | PNG, JPEG or WebP, 5 MiB, and within the decode limits above; at most 256 × 256 px are stored |
+
 **Server**
 
 | Limit | Value |
 | --- | --- |
 | Open connections | 1,024; extra connections get 503 with `Retry-After: 1` |
-| Live updates | 16 connections per person, one for each browser tab that shows oneloop, and only from oneloop's own pages. Another one closes the person's oldest. That tab says its live updates are paused, and reconnects when it is shown or used again |
+| Live updates | 16 connections per person, one for each browser tab that shows oneloop, and only from oneloop's own pages. Another one closes the person's oldest. That tab says its live updates are paused, and reconnects when it is shown or used again. An **Office** page on screen has one more, of 16 more |
 | Request headers | Must arrive within 15 seconds of opening the connection, or of the previous response; within 5 minutes from a [trusted proxy](production.md#trusted-proxy) |
 | Request body size | 256 KiB for normal requests; 1 MiB for MCP calls |
 | Request body speed | May pause for up to 60 seconds; after the first minute, must arrive at 1 KiB per second on average |

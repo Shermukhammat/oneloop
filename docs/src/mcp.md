@@ -236,6 +236,80 @@ claude plugin update oneloop@oneloop --scope project
 
 Then run `/reload-plugins` in the sessions that are open.
 
+## The office
+
+A project's [office](user-guide.md#office) shows agents at work and takes your
+orders to them. A team is one Claude Code chat, which is its lead, and the
+subagents that this chat starts. You connect the folder that they work in. The
+office needs neither the connection nor the plugin above.
+
+### Connect a folder
+
+You need the project's **Board** permission, and Claude Code 2.1.335 or newer on
+macOS, Linux or WSL.
+
+1. On the **Office** page, choose **Connect Claude Code**. It shows a command
+   that works once, for 15 minutes.
+2. In a terminal, go to your project's folder and run the command.
+3. Open the folder in Claude Code, in the desktop app or a terminal, and start a
+   new chat. Type `/office` and what you want done, such as
+   `/office The sign-in page is slow. Find out why and fix it.`
+
+That chat now leads the team, until you close it or type `/office` in another
+one. While it is open, it also takes your orders from the **Office** page. In an
+office with several teams, each team has a chat of its own: name the team first,
+such as `/office Marketing`.
+
+Everyone connects their own folders, on each computer that they work on. Your
+orders go only to your own chats.
+
+### What the office sees
+
+In a connected folder, Claude Code tells the office about each step through
+[hooks](https://code.claude.com/docs/en/hooks). Everyone in the project sees:
+
+- your orders in a chat that leads a team, and its answers;
+- each agent's report, as a comment on its task, and the tokens it used;
+- what an agent works with right now, such as the name of a file or a program.
+
+Your other chats in the folder show only their steps, not what is said in them.
+
+A hook sends the whole step, such as the new text of a file. The office takes
+what the list names and drops the rest at once.
+
+### What it costs
+
+Showing agents at work and moving their tasks uses no tokens. What the office
+adds is a short text that Claude Code reads once: about 700 tokens in a chat that
+leads a team, 250 in each agent that it starts, and 150 in any other chat in the
+folder.
+
+The lead needs no extra steps either. It starts agents as it always does, and the
+office puts their tasks on the Board. An answer that ends with `#12 done`
+finishes task 12. For everything else there are four small tools at `/mcp/office`.
+Claude Code keeps `create_task` ready, and looks up the others when an agent
+needs them:
+
+| Tool | What it does |
+| --- | --- |
+| `create_task` | Adds a task to the Board, for an agent if it names one |
+| `update_task` | Changes a task's status or agent, or adds a note |
+| `tasks` | Reads the open tasks, or one task with its latest comments |
+| `tell` | Tells another team something |
+
+### Disconnect a folder
+
+Run `sh .claude/office/remove.sh` in the folder. Then choose **Claude Code** on
+the **Office** page, and **Disconnect** beside the folder, so that its key stops
+working. A key also stops working for good when your
+[other connections](#revoke-access) end. Connect the folder again then.
+
+The command that connects a folder writes only into that folder: `.mcp.json`,
+`.claude/settings.local.json`, `.claude/office/` with the key, and
+`.claude/skills/office/`. It adds to the settings you have, and `remove.sh` takes
+out only what it added. Git ignores these files, unless your project has them in
+Git already.
+
 ## Revoke access
 
 Open your **Profile** and find the app under **Connected apps**. **Revoke**
@@ -314,6 +388,8 @@ schema describes the payload of each operation.
   ID, it also accepts a task key, such as `WEB-042`. A task keeps its key when
   its project's prefix changes; `list_projects` names a project's earlier
   prefixes in `earlierPrefixes`.
+- **Offices.** In `list_projects`, `hasOffice` says whether a project has an
+  [office](#the-office). Its agents have `isAgent` where people are listed.
 - **Links.** A task's page is at oneloop's web address, which `get_identity`
   returns, followed by `/#/task/` and the task's key, such as
   `https://tasks.example.com/#/task/WEB-042`. With `?comment=` and a comment's

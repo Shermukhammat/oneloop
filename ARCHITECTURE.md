@@ -15,7 +15,10 @@ tokio) that provides:
   release (MCP is the supported integration surface);
 - live updates as Server-Sent Events at `/api/events`;
 - an MCP server at `/mcp`, with its own OAuth authorization server under
-  `/oauth`.
+  `/oauth`;
+- the office's own routes: `/api/office`, where Claude Code in a connected
+  folder reports its work and waits for orders, and a small MCP server for its
+  agents at `/mcp/office`.
 
 Everything the instance knows lives in one data directory: the SQLite database
 `oneloop.sqlite3` in WAL mode, file bytes under `files/`, keys under `keys/`,
@@ -32,12 +35,13 @@ AI client ─ /mcp ──▶ mcp::tools  ─┘            └─▶ FileStore (
 ```
 
 The services are `DomainService`, `CollaborationService`, `FileService`,
-`KnowledgeService` and `AuthService`. Every command is one SQLite transaction
-that checks access, validates input, compares the expected revision, records
-the idempotency receipt, changes the data, appends audit activity and adds a
-message to the outbox. After it commits, `CollaborationRuntime` delivers the
-outbox, many messages per transaction: it creates Inbox notifications and sends
-small hints over SSE, and clients then fetch what changed.
+`KnowledgeService`, `OfficeService` and `AuthService`. Every command is one
+SQLite transaction that checks access, validates input, compares the expected
+revision, records the idempotency receipt, changes the data, appends audit
+activity and adds a message to the outbox. After it commits,
+`CollaborationRuntime` delivers the outbox, many messages per transaction: it
+creates Inbox notifications and sends small hints over SSE, and clients then
+fetch what changed.
 
 ## Codemap
 
@@ -95,24 +99,36 @@ small hints over SSE, and clients then fetch what changed.
   `service/catalog` keeps the index of the newest commits; `service/mcp`
   answers MCP reads. `content` streams a stored file in chunks, and `secrets`
   encrypts access tokens and deploy keys.
+- `office/`: `OfficeService` shows a project's teams of agents and brings them
+  orders. An agent is a user who can't sign in (`is_agent`), so tasks, comments
+  and activity name it like a person. `team` opens an office and changes its
+  teams. `keys` has the folders that people connect, and `kit` makes the script
+  that sets one up. Claude Code reports each step of its work through hooks:
+  `hooks` decides what a report changes, `act` what the character does, and
+  `runs` which agent plays a subagent, on which task. `orders` hands orders and
+  talk between teams to the chats that lead them. What an agent does right now
+  is only in memory, in `hub`, and `live` streams it to the page, which starts
+  from `view`. `tools` is what the agents can ask for at `/mcp/office`.
 - `http/`: thin axum adapters. `commands` is `POST /api/commands`, the one
-  endpoint for domain, comment, Inbox and Knowledge writes. `auth` (accounts
-  and sessions) and `files` (uploads, file changes, previews and storage) have
-  their own REST routes for reads and writes. `domain`, `collaboration` and
-  `knowledge` serve reads. `file_response` sends file bytes for attachments,
-  avatars, Knowledge and MCP downloads with one set of safe headers, ranges
-  and cache rules. `input` turns browser JSON and queries into typed input.
-  `security` checks host and origin, resolves client addresses through trusted
-  proxies and sets headers. `assets` serves the embedded client under
-  `/v/<hash>/` URLs; the hash names the embedded files, so browsers can keep
-  them for good. `server` bounds connections and shutdown.
+  endpoint for domain, comment, Inbox, Knowledge and office writes. `auth`
+  (accounts and sessions) and `files` (uploads, file changes, previews and
+  storage) have their own REST routes for reads and writes. `domain`,
+  `collaboration` and `knowledge` serve reads. `office` serves the page's reads
+  and stream, and the routes of connected folders. `file_response` sends file
+  bytes for attachments, avatars, Knowledge and MCP downloads with one set of
+  safe headers, ranges and cache rules. `input` turns browser JSON and queries
+  into typed input. `security` checks host and origin, resolves client
+  addresses through trusted proxies and sets headers. `assets` serves the
+  embedded client under `/v/<hash>/` URLs; the hash names the embedded files,
+  so browsers can keep them for good. `server` bounds connections and shutdown.
 - `mcp/`: `OneloopMcp` in `tools` defines the tools, `oauth` implements
   registration, the Connect page and tokens, `client_metadata` fetches client
-  ID metadata documents from public addresses only, `cors` answers clients
-  that run in a web page, `transfer` issues and claims the one-use tickets
-  that move file bytes, and `mod.rs` wires the transport.
-- `command.rs`: `Command`, the one request shape of domain, comment, Inbox
-  and Knowledge writes. Each family declares its operations with
+  ID metadata documents from public addresses only, `cors` answers clients that
+  run in a web page, `transfer` issues and claims the one-use tickets that move
+  file bytes, `office` has the tools of office agents, and `mod.rs` wires the
+  transport.
+- `command.rs`: `Command`, the one request shape of domain, comment, Inbox,
+  Knowledge and office writes. Each family declares its operations with
   `operations!`, which gives every operation its wire name and its rule for
   `expectedRevision`.
 - `idempotency.rs`: the retry ledger shared by browser and MCP writes. Its
@@ -141,6 +157,7 @@ small hints over SSE, and clients then fetch what changed.
   file scans, image decodes and Knowledge searches, and one place per person
   in a lane's queue. `disk.rs`: the disk budget that uploads and Knowledge
   syncs share, which admits new bytes only above the free-space floor.
+- `live_streams.rs`: how many live streams each person may keep open.
 - `error.rs`: `AppError`. `clock.rs`: `unix_now`. `timezone.rs`: the instance
   timezone, with rules from the server's zoneinfo when it is at least as new as
   the IANA database built into oneloop.
@@ -151,13 +168,13 @@ The web client, served file-for-file from the binary. The entry point is
 `index.html`, then `src/app/main.js` and `boot.js`. `src/` holds ES modules
 with JSDoc types, checked by TypeScript's `checkJs`: start-up and the view
 bridge in `app/`, sign-in in `auth/`, the API client and the client's copy of
-the data in `data/`, and whole features in `features/`, such as Knowledge, a
-task's activity, comments and live updates, file previews and connection
-recovery. `views/` is the older, untyped renderer: `app.js` is the shell with
-routing and the render pipeline, and `views/app/` has one module per page or
-job, such as `board.js` and `task.js`. A new feature goes in `src/features/`.
-[frontend/README.md](frontend/README.md) explains how it loads and where code
-goes.
+the data in `data/`, and whole features in `features/`, such as Knowledge, the
+Office, a task's activity, comments and live updates, file previews and
+connection recovery. `views/` is the older, untyped renderer: `app.js` is the
+shell with routing and the render pipeline, and `views/app/` has one module per
+page or job, such as `board.js` and `task.js`. A new feature goes in
+`src/features/`. [frontend/README.md](frontend/README.md) explains how it loads
+and where code goes.
 
 ### `migrations/`
 
@@ -196,7 +213,9 @@ scripts that CI and releases run. `benches/` has a workload benchmark against a
 disposable database. `plugins/claude-code/` is the Claude Code plugin: rules for
 agents, page templates and two hook scripts. It works through MCP and isn't part
 of the binary. `.claude-plugin/marketplace.json` lets Claude Code install it from
-this repository.
+this repository. `tools/office3d/` has the Blender scripts that make the
+office's models, and `tools/office-demo/` opens the app with example teams and no
+server.
 
 ## Invariants
 
@@ -219,6 +238,12 @@ and an update here.
   MCP.
 - **Private data stays private, even from admins.** My Pool items and Inbox
   items are visible only to the person they belong to.
+- **An office agent does only what its person may do.** A connected folder acts
+  for the person who connected it, with their current permissions, and its key
+  ends with their other sessions and connections. A person's orders go only to
+  their own chats. Of what Claude Code reports, the office keeps orders, answers
+  and agents' reports; of a step, only the tool and a short word such as a file's
+  name. An order never answers a permission question.
 - **Uploaded and synced HTML is never same-origin and has no network.** Its
   scripts run, so the headers in `http::file_response` keep them alone: a
   `Content-Security-Policy` whose `sandbox` never allows the same origin, new
@@ -251,12 +276,12 @@ and an update here.
   repeat removes only what is still eligible; and account and session changes,
   which only the browser makes.
 - **Secrets are stored only as hashes.** Passwords use Argon2id; session
-  tokens, app tokens and transfer tickets are stored as SHA-256 hashes. No
-  secret appears in logs or audit payloads. The one exception is a credential
-  oneloop itself presents to another server: a Knowledge access token or deploy
-  key can't be hashed, so it is encrypted with the instance key in
-  `keys/knowledge.key`, bound to its project, sent only to the host it was
-  entered for, and never returned by any API.
+  tokens, app tokens, transfer tickets and the keys of connected folders are
+  stored as SHA-256 hashes. No secret appears in logs or audit payloads. The
+  one exception is a credential oneloop itself presents to another server: a
+  Knowledge access token or deploy key can't be hashed, so it is encrypted with
+  the instance key in `keys/knowledge.key`, bound to its project, sent only to
+  the host it was entered for, and never returned by any API.
 - **User input never becomes a path.** Stored files use generated keys, and
   original file names are metadata only.
 - **One server per data directory.** A lock file enforces it; maintenance

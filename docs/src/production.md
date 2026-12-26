@@ -98,14 +98,17 @@ with 502. Caddy needs no `keepalive` setting.
 - Don't add or change `Content-Security-Policy` or other security headers.
   oneloop sets its own, including HSTS.
 - Use HTTP/2 to browsers. With HTTP/1.1, a browser opens only six connections
-  to a site, and every open tab uses one for live updates.
+  to a site, and every open tab uses one for live updates, or two on the
+  **Office** page.
 - Leave compression to oneloop. It gzips the web app's files itself. Don't
   compress API responses: compressed sizes can give away secrets in a
   response, as the BREACH attack shows.
 - Reach oneloop itself over HTTP/1.1. It doesn't accept HTTP/2 without TLS
   (h2c).
-- Don't buffer or time out `/api/events`. This live-update stream stays open as
-  long as the tab.
+- Don't buffer or time out `/api/events` and `/api/projects/…/office/live`.
+  These live-update streams stay open as long as the page.
+- Allow a request to `/api/office/wait` to stay without an answer for a minute.
+  A connected Claude Code waits there for its next order.
 - Allow request bodies of at least 27 MB, for file uploads.
 
 To test the proxy, open oneloop in two tabs and change a task in one. The change

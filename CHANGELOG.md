@@ -6,6 +6,38 @@ All notable changes to oneloop are recorded here. The format follows
 
 ## [Unreleased]
 
+**Office** shows a team of Claude Code agents at work on a project, in 3D, and
+takes your orders to them.
+
+### Upgrade notes
+
+- Stop oneloop, install the new version, and run
+  `oneloop db migrate --backup-dir <directory>`. It saves a backup first, then
+  upgrades the database from schema 12 to schema 13. Older versions refuse a
+  schema 13 database. To go back to one, restore the backup that `db migrate`
+  made.
+- If you run your own reverse proxy, add two addresses to its
+  [rules](https://code19m.github.io/oneloop/production.html#rules-for-any-proxy).
+  The nginx example needs no change.
+
+### Added
+
+- **Office**, a new page for each project. Its teams of agents are Claude Code
+  on your own computer. Each agent is a character that acts out what it is
+  really doing: it types, reads, runs tests, hands on a task, or raises a hand
+  when it needs you. Look at the office from every side, or walk through it in
+  **Boss mode**. A list beside it says the same in words. See
+  [Office](https://code19m.github.io/oneloop/user-guide.html#office).
+- Orders. Tell a team's lead on the page what you want done, and your Claude
+  Code starts on it by itself. The lead gives out the work, the agents' tasks
+  move on the Board, and each report stays on its task. Teams can talk to each
+  other.
+- One command connects a project's folder to its office. Showing agents at work
+  uses no tokens. See
+  [The office](https://code19m.github.io/oneloop/mcp.html#the-office).
+- Over MCP, `list_projects` says which projects have an office (`hasOffice`),
+  and lists of people say who is an office agent (`isAgent`).
+
 ## [0.1.0-rc.10] - 2026-12-25
 
 The tenth release candidate. **Search** finds tasks and epics of all your

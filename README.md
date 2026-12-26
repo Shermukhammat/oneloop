@@ -40,6 +40,8 @@ server or in one container.
 - **Search**: press Ctrl+K (Cmd+K on macOS) on any page to find tasks, epics,
   comments and Knowledge by the words you remember.
 - **Live updates**: everyone sees changes without reloading the page.
+- **Office**: watch a team of Claude Code agents at work in a 3D office, and
+  give them orders. Their tasks move on the Board by themselves.
 - **AI assistants**: connect Claude Code, Codex or another MCP client, with the
   access you choose. With the Claude Code plugin, a team of agents plans, builds
   and reviews your tasks.

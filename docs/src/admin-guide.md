@@ -11,7 +11,7 @@ with read-only access. Tick **Roadmap** or **Board** to let them change things.
 
 | Action | Member | + Roadmap | + Board | Admin |
 | --- | --- | --- | --- | --- |
-| See the project's Roadmap, Board, tasks, files, Team Pool and Knowledge | Yes | Yes | Yes | Every project |
+| See the project's Office, Roadmap, Board, tasks, files, Team Pool and Knowledge | Yes | Yes | Yes | Every project |
 | Comment, reply and mention people | Yes | Yes | Yes | Every project |
 | Edit or delete comments | Own | Own | Own | Any |
 | Remove logged events | No | No | Own | Any |
@@ -19,6 +19,7 @@ with read-only access. Tick **Roadmap** or **Board** to let them change things.
 | Be assigned tasks | Yes | Yes | Yes | Where also a member |
 | Change tracks, epics and milestones | No | Yes | No | Yes |
 | Create, move, block and delete tasks, log events, upload files, change the Team Pool | No | No | Yes | Yes |
+| Open the Office, change its teams, give orders, connect Claude Code to it | No | No | Yes | Yes |
 | Manage projects, members, the knowledge base, users and storage | No | No | No | Yes |
 
 People don't see projects they aren't members of. Changes apply at once, also
