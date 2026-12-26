@@ -75,7 +75,7 @@ impl Kind {
             Self::Lead | Self::Other => &[],
             Self::Design => &[
                 "design", "mockup", "ui", "ux", "logo", "icon", "icons", "layout", "style",
-                "styles", "colors", "colors", "figma",
+                "styles", "colors", "colours", "figma",
             ],
             Self::Frontend => &[
                 "frontend",

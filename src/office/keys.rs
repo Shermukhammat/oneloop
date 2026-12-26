@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// How long a setup command works.
-pub(super) const SETUP_SECONDS: i64 = 15 * 60;
+const SETUP_SECONDS: i64 = 15 * 60;
 /// Folders one office may have connected, setups included.
 const CONNECTIONS_MAX: i64 = 40;
 /// What a key starts with, so people and secret scanners know it.

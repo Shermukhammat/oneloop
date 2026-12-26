@@ -28,10 +28,10 @@
 
 const HALF = Math.PI / 2;
 const DESK_GAP = 1.95, ROW_GAP = 3.4, REACH = 0.87, CORRIDOR = 1.9, SHARED_DEPTH = 4.9, TEAM_DEPTH = 6.6, TEAM_WIDTH = 7.3;
-export const WALL_HEIGHT = 2.7;
+const WALL_HEIGHT = 2.7;
 export const WINDOW = Object.freeze({ width: 1.30, height: 1.62, middle: 1.36 });
 export const DOOR = Object.freeze({ width: 0.92, height: 2.16 });
-export const SLAT = 0.48;
+const SLAT = 0.48;
 /** The least width of the rooms everybody shares, from left to right. */
 const SHARED = Object.freeze({ kitchen: 3.9, lounge: 4.3, meeting: 3.7, games: 4.2 });
 

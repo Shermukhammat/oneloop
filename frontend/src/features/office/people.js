@@ -79,7 +79,7 @@ function join(meshes, names, colors) {
 }
 
 /** The color of the light a person is made of while they appear. */
-export const BUILD_LIGHT = { value: new Color('#6fd6ff') };
+const BUILD_LIGHT = { value: new Color('#6fd6ff') };
 
 /**
  * People appear and leave from the feet up, in a thin line of light with loose

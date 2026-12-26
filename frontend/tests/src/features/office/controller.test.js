@@ -145,7 +145,7 @@ test('a project without an office offers one to whoever may open it', async () =
 
 test('somebody who only reads sees everything and changes nothing', async () => {
   const t = await opened({ page: { canManage: false, canOpen: false, office: office() } });
-  assert.equal(t.text('.office-bar'), 'read only');
+  assert.equal(t.text('.topbar .right'), 'read only');
   await t.press('.office-agent[data-id="a2"]');
   assert.match(t.text('.office-details'), /Model ?Same as the chat/);
   assert.equal(t.$('[data-office-order],[data-office-action="edit"],[data-office-action="team-menu"]'), null);

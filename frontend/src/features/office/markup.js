@@ -25,7 +25,7 @@ export const ICONS = Object.freeze({
 
 /** A colored mark with an agent's letters. @param {{name:string,color:string}} agent */
 export const faceHtml = ({ name, color }, size = '') => `<span class="office-face${size ? ` is-${size}` : ''}" style="background:${esc(color)};color:${onColor(color)}" aria-hidden="true">${esc(initials(name))}</span>`;
-export const MODEL_NAMES = Object.freeze(Object.fromEntries(MODELS.map(({ value, name }) => [value, name])));
+const MODEL_NAMES = Object.freeze(Object.fromEntries(MODELS.map(({ value, name }) => [value, name])));
 
 /** The button that goes inside the office, or out of it again. @param {boolean} inside */
 export const bossHtml = inside => (inside
@@ -126,5 +126,5 @@ export function topbarHtml({ office, canManage, connected, count }) {
   const controls = canManage ? `<button type="button" class="btn${connected ? '' : ' primary'}" data-office-action="connect">${ICONS.plug}<span class="office-wide">${connected ? 'Claude Code' : 'Connect Claude Code'}</span></button>
     <button type="button" class="btn" data-office-action="add" data-id="${esc(office.teams[0]?.id)}" aria-label="Add an agent">${ICONS.plus} Agent</button>
     <button type="button" class="btn icon" data-office-action="menu" aria-haspopup="menu" aria-label="Office: actions">${ICONS.more}</button>` : '<span class="read-only-pill">read only</span>';
-  return `<h1>Office</h1><span class="meta" data-office-count>${esc(count)}</span><div class="right office-bar">${controls}</div>`;
+  return `<h1>Office</h1><span class="meta" data-office-count>${esc(count)}</span><div class="right">${controls}</div>`;
 }
