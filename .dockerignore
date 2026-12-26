@@ -19,6 +19,8 @@
 !frontend/styles/**
 !frontend/icons/
 !frontend/icons/**
+!frontend/models/
+!frontend/models/**
 !frontend/vendor/
 !frontend/vendor/**
 src/**/tests.rs
