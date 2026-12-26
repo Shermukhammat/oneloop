@@ -20,7 +20,7 @@ mod tools;
 mod view;
 
 pub(crate) use hooks::HookEvent;
-pub(crate) use keys::require_agent;
+pub(crate) use keys::{end_connections, require_agent};
 pub(crate) use logo::MAX_LOGO_BYTES;
 pub(crate) use orders::Waited;
 pub(crate) use team::retire_agents;
@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 use tokio::sync::watch;
 
-use crate::{Db, blocking::Lane, timezone::TimeZone};
+use crate::{Db, blocking::Lane, live_streams::LiveStreams, timezone::TimeZone};
 
 /// Logo pictures decoded at once.
 const LOGO_DECODES: usize = 1;
@@ -49,6 +49,7 @@ pub struct OfficeService {
     base_url: Arc<str>,
     time_zone: TimeZone,
     decodes: Lane,
+    streams: LiveStreams,
     /// Turns true when the server stops, so waiting chats end at once.
     stopping: watch::Receiver<bool>,
 }
@@ -66,6 +67,7 @@ impl OfficeService {
             base_url: base_url.trim_end_matches('/').into(),
             time_zone,
             decodes: Lane::new("office logo", LOGO_DECODES),
+            streams: LiveStreams::default(),
             stopping,
         }
     }

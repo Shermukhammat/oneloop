@@ -1,6 +1,6 @@
 //! The Claude Code folders that report to an office: the one-time setup code,
 //! the key it becomes, and whom a key acts for.
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, params};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -281,9 +281,70 @@ fn replace(tx: &Transaction<'_>, setup: &Setup, old_hash: &str) -> AppResult<()>
     Ok(())
 }
 
-/// Ends a connection: its key stops working, and its chats and their agents
-/// stop. The person who connected it may do this, and anyone who may change
-/// the office.
+/// Deletes the connections `c` that `which` selects: their keys and setup
+/// commands stop working, and their chats end with the agents at work for
+/// them. Returns the chats.
+fn end(
+    tx: &Transaction<'_>,
+    which: &str,
+    parameters: &[&dyn ToSql],
+    now: i64,
+) -> AppResult<Vec<String>> {
+    let chats = tx
+        .prepare(&format!(
+            "SELECT h.id FROM office_chats h JOIN office_connections c ON c.id=h.connection_id
+             WHERE {which}"
+        ))?
+        .query_map(parameters, |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    for chat_id in &chats {
+        super::runs::stop_open(tx, chat_id, now)?;
+    }
+    tx.execute(
+        &format!("DELETE FROM office_connections AS c WHERE {which}"),
+        parameters,
+    )?;
+    Ok(chats)
+}
+
+/// Ends the connections of a person, in a project, or both, for good: call it
+/// with what ends their other access, so that getting it back revives none.
+/// With neither, everyone's end. The live office finds out by itself.
+pub(crate) fn end_connections(
+    tx: &Transaction<'_>,
+    person_id: Option<&str>,
+    project_id: Option<&str>,
+    now: i64,
+) -> AppResult<()> {
+    end(
+        tx,
+        "(?1 IS NULL OR c.user_id=?1) AND (?2 IS NULL OR c.project_id=?2)",
+        &[&person_id, &project_id],
+        now,
+    )?;
+    Ok(())
+}
+
+/// Those of `chats` whose key no longer works.
+pub(super) fn ended(connection: &Connection, chats: Vec<String>) -> AppResult<Vec<String>> {
+    let mut works = connection.prepare_cached(concat!(
+        "SELECT EXISTS(SELECT 1 FROM office_chats h
+         JOIN office_connections c ON c.id=h.connection_id JOIN users u ON u.id=c.user_id
+         WHERE h.id=?1 AND ",
+        person_may_work!(),
+        ")"
+    ))?;
+    let mut ended = Vec::new();
+    for chat_id in chats {
+        if !works.query_row([&chat_id], |row| row.get::<_, bool>(0))? {
+            ended.push(chat_id);
+        }
+    }
+    Ok(ended)
+}
+
+/// Disconnects a folder. The person who connected it may do this, and anyone
+/// who may change the office.
 pub(super) fn disconnect(
     tx: &Transaction<'_>,
     actor: &Actor,
@@ -303,19 +364,10 @@ pub(super) fn disconnect(
     if person_id != actor.user_id {
         require_project(tx, actor, &project_id, Need::Board, false)?;
     }
-    let chats = tx
-        .prepare("SELECT id FROM office_chats WHERE connection_id=?1")?
-        .query_map([connection_id], |row| row.get::<_, String>(0))?
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut effects = Vec::new();
-    for chat_id in chats {
-        super::runs::stop_open(tx, &chat_id, now)?;
-        effects.push(Effect::Gone { chat_id });
-    }
-    tx.execute(
-        "DELETE FROM office_connections WHERE id=?1",
-        [connection_id],
-    )?;
+    let mut effects: Vec<_> = end(tx, "c.id=?1", &[&connection_id], now)?
+        .into_iter()
+        .map(|chat_id| Effect::Gone { chat_id })
+        .collect();
     security_event(
         tx,
         &person_id,

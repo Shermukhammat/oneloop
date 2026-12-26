@@ -525,8 +525,8 @@ fn revoke_grants(
     Ok(())
 }
 
-/// Revokes a person's connected apps and drops their unfinished
-/// authorizations, which must not restore access later.
+/// Revokes a person's connected apps and office folders, and drops their
+/// unfinished authorizations, which must not restore access later.
 pub(super) fn revoke_all_app_access(
     tx: &Transaction<'_>,
     user_id: &str,
@@ -546,15 +546,16 @@ pub(super) fn revoke_all_app_access(
         "DELETE FROM oauth_authorization_codes WHERE user_id=?1 AND used_at IS NULL",
         [user_id],
     )?;
-    Ok(())
+    crate::office::end_connections(tx, Some(user_id), None, now)
 }
 
 /// Revoke the connected apps that selected a project, with their tokens; their
 /// transfer tickets stop working with them. Authorization codes for the project
-/// that were not exchanged yet are dropped too. With a user, only that person's
-/// apps and codes end; without one, everyone's do. Call it in the transaction
-/// that takes the project away, so that an app that also selected other
-/// projects ends too and a later change can't revive it.
+/// that were not exchanged yet are dropped too, and the folders of its office
+/// are disconnected. With a user, only that person's end; without one,
+/// everyone's do. Call it in the transaction that takes the project away, so
+/// that an app that also selected other projects ends too and a later change
+/// can't revive it.
 pub(crate) fn revoke_project_app_access(
     tx: &Transaction<'_>,
     project_id: &str,
@@ -576,13 +577,13 @@ pub(crate) fn revoke_project_app_access(
          AND EXISTS(SELECT 1 FROM json_each(projects_json) WHERE value=?1)",
         rusqlite::params![project_id, user_id],
     )?;
-    Ok(())
+    crate::office::end_connections(tx, user_id, Some(project_id), now)
 }
 
-/// Revoke a person's connected apps, and drop their unexchanged authorization
-/// codes, for every project they can no longer open, for example after losing
-/// the admin role. As with removal from a project, getting access back later
-/// doesn't revive them.
+/// Revoke a person's connected apps and office folders, and drop their
+/// unexchanged authorization codes, for every project they can no longer
+/// open, for example after losing the admin role. As with removal from a
+/// project, getting access back later doesn't revive them.
 pub(crate) fn revoke_lost_project_app_access(
     tx: &Transaction<'_>,
     user_id: &str,
@@ -595,6 +596,8 @@ pub(crate) fn revoke_lost_project_app_access(
              UNION
              SELECT p.value FROM oauth_authorization_codes c, json_each(c.projects_json) p
              WHERE c.user_id=?1 AND c.used_at IS NULL
+             UNION
+             SELECT project_id FROM office_connections WHERE user_id=?1
              EXCEPT
              SELECT project_id FROM project_memberships WHERE user_id=?1",
         )?

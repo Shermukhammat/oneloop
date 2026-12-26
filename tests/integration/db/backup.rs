@@ -120,6 +120,8 @@ async fn backup_is_complete_validated_atomic_and_restore_revokes_credentials() {
     connection.execute("INSERT INTO idempotency_keys(id,actor_user_id,idempotency_key,operation,request_hash,state,created_at,updated_at,expires_at) VALUES('upload',?1,'stable-key','attachment.upload','hash','running',1,1,9999999999),('done-upload',?1,'done-key','attachment.upload','hash','succeeded',1,1,9999999999),('other',?1,'other-key','task.create','hash','running',1,1,9999999999)",[&owner.actor.user_id]).unwrap();
     connection.execute("INSERT INTO projects(id,name,task_prefix,created_at,updated_at) VALUES('reservation-project','Project','RES',1,1)",[]).unwrap();
     connection.execute("INSERT INTO upload_reservations(id,project_id,user_id,size_bytes,staging_key,created_at,expires_at) VALUES('upload','reservation-project',?1,1,'pending',1,9999999999)",[&owner.actor.user_id]).unwrap();
+    connection.execute("INSERT INTO offices(project_id,accent,created_at,updated_at) VALUES('reservation-project','#4c8f7a',1,1)",[]).unwrap();
+    connection.execute("INSERT INTO office_connections(id,project_id,user_id,key_hash,created_at) VALUES('folder','reservation-project',?1,'office-hash',1)",[&owner.actor.user_id]).unwrap();
     drop(connection);
 
     let backup_parent = support::scratch_dir();
@@ -158,6 +160,12 @@ async fn backup_is_complete_validated_atomic_and_restore_revokes_credentials() {
             |row| row.get(0),
         )
         .unwrap();
+    let folders: i64 = connection
+        .query_row("SELECT COUNT(*) FROM office_connections", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(folders, 0, "a folder's key must be made again");
     let states: Vec<(String, String)> = connection
         .prepare("SELECT id,state FROM idempotency_keys ORDER BY id")
         .unwrap()

@@ -21,6 +21,7 @@ mod idempotency;
 mod input;
 pub mod knowledge;
 mod legacy_values;
+mod live_streams;
 mod markdown;
 mod matching;
 pub mod mcp;

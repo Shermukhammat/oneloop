@@ -341,6 +341,16 @@ impl Floor {
         }
     }
 
+    /// The chats that show something now.
+    pub(super) fn chats(&self, now: i64) -> Vec<String> {
+        lock(&self.state)
+            .chats
+            .iter()
+            .filter(|(_, chat)| chat.is_here(now))
+            .map(|(chat_id, _)| chat_id.clone())
+            .collect()
+    }
+
     pub(super) fn changes(&self) -> watch::Receiver<u64> {
         self.changes.subscribe()
     }

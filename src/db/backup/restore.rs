@@ -211,6 +211,13 @@ pub(super) fn invalidate_restored_credentials(database_path: &Path) -> AppResult
         "UPDATE mcp_tokens SET revoked_at = COALESCE(revoked_at, ?1)",
         [now],
     )?;
+    let exists = |table: &str| -> rusqlite::Result<bool> {
+        transaction.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
+            [table],
+            |row| row.get(0),
+        )
+    };
     // A restored unused authorization code could otherwise mint a new grant
     // after a credential was revoked in the source instance. Legacy schema-1 backups
     // predate these short-lived authorization and transfer tables.
@@ -219,14 +226,13 @@ pub(super) fn invalidate_restored_credentials(database_path: &Path) -> AppResult
         "oauth_authorization_requests",
         "mcp_file_transfers",
     ] {
-        let exists: bool = transaction.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
-            [table],
-            |row| row.get(0),
-        )?;
-        if exists {
+        if exists(table)? {
             transaction.execute(&format!("DELETE FROM {table}"), [])?;
         }
+    }
+    // A backup may be older than offices.
+    if exists("office_connections")? {
+        crate::office::end_connections(&transaction, None, None, now)?;
     }
     transaction.execute("DELETE FROM file_leases", [])?;
     transaction.execute(
