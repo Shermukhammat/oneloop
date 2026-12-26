@@ -21,7 +21,9 @@
 .office-tag-icon { display: grid; color: var(--run); }
 .office-tag-name { overflow: hidden; font-weight: 620; white-space: nowrap; text-overflow: ellipsis; }
 .office-tag-line { display: none; grid-column: 2; overflow: hidden; color: var(--ink-muted); font-size: 11.5px; white-space: nowrap; text-overflow: ellipsis; }
-.office-tags.roomy .office-tag-line, .office-tag:hover .office-tag-line, .office-tag.picked .office-tag-line, .office-tag[data-tone="ask"] .office-tag-line { display: block; }
+.office-tags[data-size="all"] .office-tag-line, .office-tag:hover .office-tag-line, .office-tag.picked .office-tag-line, .office-tag[data-tone="ask"] .office-tag-line { display: block; }
+.office-tags[data-size="icon"] .office-tag:not(:hover, .picked, .speaking, [data-tone="ask"]) { padding: 3px; border-radius: 999px; }
+.office-tags[data-size="icon"] .office-tag:not(:hover, .picked, .speaking, [data-tone="ask"]) .office-tag-name { display: none; }
 .office-tag:hover, .office-tag.picked, .office-tag.speaking { z-index: 1; border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
 .office-tag[data-tone="rest"] .office-tag-icon, .office-tag[data-tone="wait"] .office-tag-icon { color: var(--ink-faint); }
 .office-tag[data-tone="ask"] { border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 14%, var(--surface-raised)); }

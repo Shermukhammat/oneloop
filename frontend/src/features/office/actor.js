@@ -3,25 +3,28 @@
 /**
  * One person in the office. `live()` is the whole day of a person as a generator
  * that runs a little every frame: jobs first, then the work the agent is really
- * doing, then breaks. What an agent does comes from outside and may change at any
- * moment; the body follows as soon as its current movement ends.
+ * doing, then free time. What an agent does comes from outside and may change at
+ * any moment; the body follows as soon as its current movement ends.
  */
 
 import { LoopOnce, LoopRepeat, Mesh, Vector3 } from '../../../vendor/three/three.module.js';
+import { freeTime } from './breaks.js';
 import { smoothWay } from './paths.js';
 import { createPerson } from './people.js';
 
-/** Metres a second at the walk clip's own pace; tools/office3d/motion.py prints it. */
-const PACE = 0.946;
+/** Metres a second at the clips' own pace; tools/office3d/motion.py prints them. */
+export const PACE = Object.freeze({ walk: 0.946, jog: 2.43 });
 const TAU = Math.PI * 2;
-const ease = (/** @type {number} */ k) => k * k * (3 - 2 * k);
-const around = (/** @type {number} */ a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+export const ease = (/** @type {number} */ k) => k * k * (3 - 2 * k);
+export const around = (/** @type {number} */ a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 /**
  * @typedef {'idle'|'write'|'run'|'test'|'read'|'search'|'browse'|'think'|'plan'|'design'|'talk'|'wait'|'ask'|'fail'} Doing
  * @typedef {{clip:string,screen:string|null,scroll:number}} Manner
  * @typedef {() => Generator<void, void, void>} Job
  * @typedef {import('./layout.js').Spot} Spot
+ * @typedef {import('./layout.js').Place} Place
+ * @typedef {ReturnType<typeof createActor>} Actor
  */
 
 /** How each kind of work looks: the movement, the screen and how fast the screen runs. */
@@ -42,7 +45,14 @@ export const MANNERS = Object.freeze(/** @type {Record<Doing, Manner>} */ ({
   fail: { clip: 'fail', screen: null, scroll: 0 },
 }));
 
-const PROPS = Object.freeze({ mug: 'hand_mug', card: 'hand_card', cardUp: 'hand_card_up', marker: 'hand_marker', phone: 'hand_phone' });
+const PROPS = Object.freeze({ mug: 'hand_mug', card: 'hand_card', cardUp: 'hand_card_up', phone: 'hand_phone', paddle: 'hand_paddle', gamepad: 'hand_gamepad' });
+/** Clips that play once and then hold their last moment. */
+const ONCE = new Set(['pin', 'wave', 'cheer', 'stretch']);
+/** How far a head turns to look at somebody. */
+const GLANCE = 1.05;
+
+/** The place in front of a seat where a person stands before sitting down. */
+export const before = (/** @type {{x:number,z:number,out:number,reach:number}} */ place) => ({ x: place.x + Math.sin(place.out) * place.reach, z: place.z + Math.cos(place.out) * place.reach, turn: place.out });
 
 /**
  * @param {{people:import('./glb.js').Model,propGeometry:(name:string) => import('../../../vendor/three/three.module.js').BufferGeometry,propMaterial:any,
@@ -59,11 +69,14 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
   const props = {};
   const hand = /** @type {import('../../../vendor/three/three.module.js').Bone} */ (bones.get('handR'));
   const toHand = /** @type {any} */ (people.nodes.get('handR')).matrixWorld.clone().invert();
+  /** What this person claimed for a break. @type {Set<Spot & {free:() => void}>} */
+  const claims = new Set();
 
   const me = {
     person, group, index, seat,
-    /** @type {'away'|'floor'|'seat'|'sofa'} */ place: /** @type {any} */ ('away'),
-    x: seat.x, z: seat.z, turn: seat.turn, dt: 0,
+    /** `rest` is any seat or bed that is not their own desk. @type {'away'|'floor'|'seat'|'rest'} */ place: /** @type {any} */ ('away'),
+    /** What the person sits or lies on. @type {Place | null} */ on: null,
+    x: seat.x, z: seat.z, turn: seat.rest.turn, dt: 0,
     /** @type {Doing} */ doing: /** @type {any} */ ('idle'),
     here: true,
     /** @type {Job[]} */ jobs: [],
@@ -72,7 +85,9 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     /** 0 is invisible, 1 is all there. */
     solid: 0,
     height: 1.62, talking: 0, age: 0, walking: false,
-    get resting() { return me.place !== 'seat' || me.doing === 'idle'; },
+    /** Somebody or something this person looks at. @type {{x:number,z:number,height?:number}|null} */ gaze: null,
+    glance: 0,
+    /** Set by a break, for the games it runs. */ playing: '',
   };
 
   // ---- movements ----
@@ -84,7 +99,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     if (!own || own.weight <= 0) {
       own = { weight: blend.size ? 0 : 1, target: 1, rate: 1 };
       blend.set(name, own);
-      const loop = !held && !['pin', 'wave', 'cheer', 'stretch'].includes(name);
+      const loop = !held && !ONCE.has(name);
       action.reset().setLoop(loop ? LoopRepeat : LoopOnce, Infinity).play();
       action.clampWhenFinished = true;
       action.time = loop ? roll() * action.getClip().duration : 0;
@@ -116,85 +131,92 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
       yield;
     }
   }
+  /** Runs `run` with a number that goes from 0 to 1. */
+  function* over(/** @type {number} */ seconds, /** @type {(k:number) => void} */ run) { for (let t = 0; t < 1; ) { t = Math.min(1, t + me.dt / seconds); run(t); yield; } }
 
-  /** Walks somewhere and ends up facing the right way. */
-  function* walkTo(/** @type {Spot} */ spot, clip = 'walk') {
-    if (me.place === 'seat' || me.place === 'sofa') yield* getUp();
-    const way = smoothWay(cast.paths.find(me, spot, cast.standing(me)));
+  /** Gives back what was claimed, except the place the person is on the way to. */
+  const release = (/** @type {any} */ keep = null) => { for (const spot of claims) if (spot !== keep) { spot.free(); claims.delete(spot); } };
+
+  /**
+   * Walks somewhere and ends up facing the right way.
+   * @param {Spot} spot
+   * @param {{clip?:'walk'|'carry',keep?:any,seen?:number|null,hurry?:boolean}} [how] `keep` is the claimed place this leads to, `seen` stops at news
+   *   that came after it, `hurry` runs when it is far
+   */
+  function* walkTo(spot, { clip = 'walk', keep = spot, seen = null, hurry = false } = {}) {
+    if (me.place === 'seat' || me.place === 'rest') yield* getUp();
+    release(keep); if (clip === 'walk') hold(null);
+    let way = smoothWay(cast.paths.find(me, spot, cast.standing(me))), on = true;
     if (way.total > 0.12) {
       me.walking = true;
       const first = way.at(0.05).turn;
       if (Math.abs(around(first - me.turn)) > 1.0) yield* turnTo(first, 6.5);
-      const action = fade(clip, 0.22);
-      let far = 0, speed = 0;
-      const top = Math.min(1.42, 0.95 + way.total * 0.10);
+      let run = hurry && way.total > 3.6, far = 0, speed = 0, stuck = 0, action = fade(run ? 'jog' : clip, 0.22);
+      const top = run ? 2.5 : Math.min(1.42, 0.95 + way.total * 0.10);
       while (far < way.total - 0.01) {
+        if (seen !== null && me.news !== seen) { on = false; break; }
         const left = way.total - far, gap = cast.clearance(me);
-        const wish = Math.min(top, Math.sqrt(2 * 1.7 * Math.max(0.004, left)), Math.max(0, (gap - 0.42) * 2.4));
-        speed += Math.sign(wish - speed) * Math.min(Math.abs(wish - speed), 2.6 * me.dt);
+        if (run && left < 1.1) { run = false; action = fade(clip, 0.25); }
+        // somebody stays in the way: look for another one
+        stuck = gap < 0.66 ? stuck + me.dt : 0;
+        if (stuck > 0.8) { way = smoothWay(cast.paths.find(me, spot, cast.standing(me))); far = 0; stuck = -1.5; continue; }
+        const wish = Math.min(run ? top : Math.min(top, 1.5), Math.sqrt(2 * 1.7 * Math.max(0.004, left)), Math.max(0, (gap - 0.42) * 2.4));
+        speed += Math.sign(wish - speed) * Math.min(Math.abs(wish - speed), (speed > wish ? 4.5 : 2.8) * me.dt);
         far = Math.min(way.total, far + Math.max(0.05 * me.dt, speed * me.dt));
         const at = way.at(far), ahead = way.at(far + 0.16);
         me.x = at.x; me.z = at.z;
         const facing = far + 0.16 < way.total ? Math.atan2(ahead.x - at.x, ahead.z - at.z) : at.turn;
         me.turn += around(facing - me.turn) * Math.min(1, 9 * me.dt);
-        action.timeScale = Math.max(0.35, speed / PACE);
+        action.timeScale = Math.max(0.35, speed / (run ? PACE.jog : PACE.walk));
         yield;
       }
       me.walking = false;
     }
     if (clip === 'walk') fade('stand', 0.26); else /** @type {any} */ (actions.get(clip)).timeScale = 0;
+    if (!on) return false;
     me.x = spot.x; me.z = spot.z;
     yield* turnTo(spot.turn);
+    return true;
   }
 
-  /** The seat below a sitting person and the place in front of it to stand up on. */
-  const bench = () => (me.place === 'sofa' && sofa ? { x: sofa.x, z: sofa.z, out: sofa.turn, reach: 0.52 } : { x: seat.x, z: seat.z, out: seat.stand.turn, reach: 0.30 });
-  /** @type {(Spot & {free:() => void}) | null} */
-  let sofa = null;
-
-  function* sitOn(/** @type {{x:number,z:number,out:number,reach:number}} */ base) {
-    const front = { x: base.x + Math.sin(base.out) * base.reach, z: base.z + Math.cos(base.out) * base.reach };
-    const action = fade('sit', 0.16, { held: true }), length = action.getClip().duration;
-    for (let t = 0; t < 1; ) {
-      t = Math.min(1, t + me.dt / 0.95); action.time = t * length;
-      const settle = weight('sit') * (0.30 / base.reach) + (1 - 0.30 / base.reach) * ease(t);
-      me.x = front.x + (base.x - front.x) * settle; me.z = front.z + (base.z - front.z) * settle;
-      yield;
-    }
-    me.x = base.x; me.z = base.z;
+  /** Sits or lies down on something. Answers false when news came on the way there. @param {Place} place @param {{seen?:number|null,hurry?:boolean}} [how] */
+  function* sitDown(place, { seen = null, hurry = false } = {}) {
+    if (me.on === place) return true;
+    const front = before(place);
+    if (!(yield* walkTo(front, { keep: place, seen, hurry }))) return false;
+    const turnChair = (/** @type {number} */ turn) => { if (place.chair >= 0) cast.room.turnChair(place.chair, turn); };
+    turnChair(place.out);
+    me.on = place; me.place = place === seat ? 'seat' : 'rest';
+    const action = fade('sit', 0.16, { held: true }), length = action.getClip().duration, share = 0.30 / place.reach;
+    yield* over(0.95, t => {
+      action.time = t * length;
+      const settle = weight('sit') * share + (1 - share) * ease(t);
+      me.x = front.x + (place.x - front.x) * settle; me.z = front.z + (place.z - front.z) * settle;
+    });
+    me.x = place.x; me.z = place.z;
+    const { rest: end } = place, moves = Math.hypot(end.x - place.x, end.z - place.z), turns = Math.abs(around(end.turn - place.out));
+    fade(place.clip, moves > 0.05 ? 0.9 : 0.34);
+    if (moves + turns > 0.01) yield* over(moves > 0.05 ? 1.15 : 0.55, t => { const k = ease(t); me.turn = place.out + around(end.turn - place.out) * k; me.x = place.x + (end.x - place.x) * k; me.z = place.z + (end.z - place.z) * k; turnChair(me.turn); });
+    return true;
   }
 
   function* getUp() {
-    const base = bench(), from = me.turn;
-    if (me.place === 'seat') {
-      fade('seated', 0.25);
-      for (let t = 0; t < 1; ) { t = Math.min(1, t + me.dt / 0.42); me.turn = from + around(base.out - from) * ease(t); cast.room.turnChair(index, me.turn); yield; }
+    const place = /** @type {Place} */ (me.on), from = { x: me.x, z: me.z, turn: me.turn }, front = before(place), share = 0.30 / place.reach;
+    hold(null); me.playing = '';
+    const moves = Math.hypot(from.x - place.x, from.z - place.z);
+    if (place.chair >= 0 || moves > 0.05) {
+      fade('seated', moves > 0.05 ? 0.8 : 0.25);
+      yield* over(moves > 0.05 ? 0.95 : 0.42, t => { const k = ease(t); me.turn = from.turn + around(place.out - from.turn) * k; me.x = from.x + (place.x - from.x) * k; me.z = from.z + (place.z - from.z) * k; if (place.chair >= 0) cast.room.turnChair(place.chair, me.turn); });
     }
-    hold(null);
-    const front = { x: base.x + Math.sin(base.out) * base.reach, z: base.z + Math.cos(base.out) * base.reach };
     const action = fade('sit', 0.22, { held: true }), length = action.getClip().duration;
     action.time = length;
-    for (let t = 0; t < 1; ) {
-      t = Math.min(1, t + me.dt / 0.80); action.time = (1 - t) * length;
-      const slide = (1 - 0.30 / base.reach) * ease(t);
-      me.x = base.x + (front.x - base.x) * slide; me.z = base.z + (front.z - base.z) * slide;
-      yield;
-    }
+    yield* over(0.80, t => { action.time = (1 - t) * length; const slide = (1 - share) * ease(t); me.x = place.x + (front.x - place.x) * slide; me.z = place.z + (front.z - place.z) * slide; });
     fade('stand', 0.20);
-    while (weight('stand') < 1) { const w = 1 - weight('sit') * 0.30 / base.reach; me.x = base.x + (front.x - base.x) * w; me.z = base.z + (front.z - base.z) * w; yield; }
-    me.x = front.x; me.z = front.z; me.place = 'floor';
-    if (sofa) { sofa.free(); sofa = null; }
+    while (weight('stand') < 1) { const k = 1 - weight('sit') * share; me.x = place.x + (front.x - place.x) * k; me.z = place.z + (front.z - place.z) * k; yield; }
+    me.x = front.x; me.z = front.z; me.turn = place.out; me.place = 'floor'; me.on = null;
   }
 
-  function* toDesk() {
-    if (me.place === 'seat') return;
-    yield* walkTo(seat.stand);
-    cast.room.turnChair(index, seat.stand.turn);
-    yield* sitOn({ x: seat.x, z: seat.z, out: seat.stand.turn, reach: 0.30 });
-    fade('seated', 0.30);
-    for (let t = 0; t < 1; ) { t = Math.min(1, t + me.dt / 0.55); me.turn = seat.stand.turn + around(seat.turn - seat.stand.turn) * ease(t); cast.room.turnChair(index, me.turn); yield; }
-    me.turn = seat.turn; me.place = 'seat';
-  }
+  function* toDesk(hurry = false) { yield* sitDown(seat, { hurry }); }
 
   /** Puts a thing in the right hand, or empties it. */
   function hold(/** @type {keyof typeof PROPS | null} */ what) {
@@ -212,14 +234,12 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
   // ---- a day ----
 
   /** Appears on the pad, or leaves from it. */
-  function* appear(/** @type {number} */ from, /** @type {number} */ to) {
-    for (let t = 0; t < 1; ) { t = Math.min(1, t + me.dt / 1.25); me.solid = from + (to - from) * t; cast.glow(1 - Math.abs(2 * t - 1) * 0.4); yield; }
-    cast.glow(0);
-  }
+  function* appear(/** @type {number} */ from, /** @type {number} */ to) { yield* over(1.25, t => { me.solid = from + (to - from) * t; cast.glow(1 - Math.abs(2 * t - 1) * 0.4); }); cast.glow(0); }
 
   function* arrive() {
     while (!cast.takePad(me)) yield;
-    me.x = cast.plan.pad.x; me.z = cast.plan.pad.z; me.turn = 0.5; me.place = 'floor';
+    const { pad } = cast.plan;
+    me.x = pad.x; me.z = pad.z; me.turn = pad.turn; me.place = 'floor';
     fade('stand', 0.01);
     yield* appear(0, 1);
     fade('wave', 0.25); yield* wait(1.9); fade('stand', 0.25);
@@ -229,7 +249,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
 
   function* leave() {
     while (!cast.takePad(me)) yield* wait(0.3);
-    yield* walkTo({ ...cast.plan.pad, turn: 0.5 });
+    yield* walkTo(cast.plan.pad);
     fade('wave', 0.25); yield* wait(1.7); fade('stand', 0.2);
     yield* appear(1, 0);
     me.place = 'away'; cast.leavePad(me);
@@ -243,50 +263,24 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     while (me.news === seen) yield;
   }
 
-  /** Free time: a while at the desk, then perhaps a coffee, the sofa or a stretch. */
-  function* idle() {
-    const seen = me.news;
-    if (me.place === 'seat') {
-      fade('seated', 0.5); screen.speed = 0;
-      if (!(yield* rest(6 + roll() * 9))) return;
-      screen.kind = 'idle';
-      if (!(yield* rest(5 + roll() * 16))) return;
-      if (roll() < 0.35) { fade('stretch', 0.35); yield* rest(3.0); fade('seated', 0.35); return; }
-    }
-    const spot = roll() < 0.55 ? cast.claim('coffee') : cast.claim('lounge');
-    if (!spot) { yield* toDesk(); return; }
-    if (spot.kind === 'coffee') {
-      yield* walkTo(spot);
-      if (me.news === seen) { yield* rest(1.6); hold('mug'); fade('coffee', 0.4); yield* turnTo(spot.turn + (roll() < 0.5 ? 2.3 : -2.3), 2.4); yield* rest(9 + roll() * 9); hold(null); fade('stand', 0.3); }
-      spot.free();
-    } else {
-      yield* walkTo({ x: spot.x + Math.sin(spot.turn) * 0.52, z: spot.z + Math.cos(spot.turn) * 0.52, turn: spot.turn });
-      sofa = spot; me.place = 'sofa';
-      yield* sitOn({ x: spot.x, z: spot.z, out: spot.turn, reach: 0.52 });
-      hold('phone'); fade('relax', 0.45);
-      yield* rest(18 + roll() * 22);
-    }
-    yield* toDesk();
-  }
-
   function* live() {
     for (;;) {
       const job = me.jobs.shift();
       if (job) yield* job();
       else if (!me.here) { if (me.place !== 'away') yield* leave(); yield; }
       else if (me.place === 'away') yield* arrive();
-      else if (me.doing === 'idle') yield* idle();
-      else { yield* toDesk(); if (!me.jobs.length) yield* work(); }
+      else if (me.doing === 'idle') yield* freeTime(actor, cast, roll);
+      else { yield* toDesk(true); if (!me.jobs.length) yield* work(); }
       yield;
     }
   }
 
   /** Takes a card to a column of the wall. `done` runs at the moment it is pinned. */
-  const carry = (/** @type {Spot} */ spot, /** @type {() => void} */ done, happy = false, take = false) => function* () {
-    if (me.place === 'seat') { yield* getUp(); }
-    if (!take) hold('card');
-    yield* walkTo(spot, take ? 'walk' : 'carry');
-    if (!take) hold('cardUp');
+  const carry = (/** @type {Spot} */ spot, /** @type {() => void} */ done, happy = false) => function* () {
+    if (me.place !== 'floor') yield* getUp();
+    hold('card');
+    yield* walkTo(spot, { clip: 'carry' });
+    hold('cardUp');
     fade('pin', 0.22); yield* wait(0.92);
     hold(null); done();
     yield* wait(0.80);
@@ -302,8 +296,9 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
   /** At the desk and at work at once: when the page opens on a running office, and always while everybody is calm. */
   function settle() {
     const manner = MANNERS[me.doing];
-    me.place = 'seat'; me.solid = 1; me.x = seat.x; me.z = seat.z; me.turn = seat.turn; me.jobs.length = 0; me.walking = false; sofa = null;
-    hold(null); cast.room.turnChair(index, seat.turn);
+    release(); hold(null); me.playing = ''; me.gaze = null; me.glance = 0;
+    me.place = 'seat'; me.on = seat; me.solid = 1; me.x = seat.rest.x; me.z = seat.rest.z; me.turn = seat.rest.turn; me.jobs.length = 0; me.walking = false;
+    if (seat.chair >= 0) cast.room.turnChair(seat.chair, seat.rest.turn);
     me.dt = 1; fade(manner.clip, 0.01, { held: cast.calm }); mix();
     screen.kind = manner.screen ?? screen.kind; screen.speed = 0; life = live();
   }
@@ -313,20 +308,26 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     group.visible = me.solid > 0.001; person.setSolid(me.solid);
     group.position.set(me.x, 0, me.z); group.rotation.y = me.turn;
     me.age += dt; if (!cast.calm) blink -= dt; if (blink < -0.13) blink = 1.6 + roll() * 4;
-    person.setFace(blink < 0 ? 0 : 1, (weight('talk') + me.talking) * (0.5 + 0.5 * Math.sin(me.age * 14 + seed)), 0.010 * weight('ask') - 0.007 * weight('fail') - 0.003 * weight('think'));
+    const asleep = weight('nap');
+    person.setFace(blink < 0 ? 0 : 1 - asleep, (weight('talk') + weight('discuss') * 0.8 + me.talking) * (0.5 + 0.5 * Math.sin(me.age * 14 + seed)), 0.010 * weight('ask') - 0.007 * weight('fail') - 0.003 * weight('think'));
+    const wish = me.gaze && asleep < 0.1 ? around(Math.atan2(me.gaze.x - me.x, me.gaze.z - me.z) - me.turn) : 0;
+    me.glance += ((Math.abs(wish) > 2.2 ? 0 : Math.max(-GLANCE, Math.min(GLANCE, wish))) - me.glance) * Math.min(1, dt * 5);
+    person.turnHead(me.glance);
     screen.at = (screen.at + screen.speed * dt) % 1;
     if (me.place !== 'away') cast.room.setScreen(index, screen.kind, screen.at, screen.on);
-    me.height = (me.place === 'seat' ? 1.33 : me.place === 'sofa' ? 1.24 : 1.66 - 0.33 * weight('sit'));
+    // the top of the head moves down with the body, so a name tag never jumps
+    me.height += ((me.on ? me.on.head : 1.66) - me.height) * Math.min(1, dt * 6);
   }
 
-  return Object.assign(me, {
-    update, settle, hold, fade, walkTo, toDesk, carry, wait, turnTo,
+  const actor = Object.assign(me, {
+    screen, claims, update, settle, hold, fade, weight, walkTo, sitDown, toDesk, getUp, carry, wait, rest, turnTo, over, release,
     /** @param {Doing} doing */
     setDoing(doing) { if (doing !== me.doing) { me.doing = doing; me.news++; if (cast.calm) settle(); } },
     /** @param {Job} job */
     give(job) { me.jobs.push(job); me.news++; },
     setHere(/** @type {boolean} */ here) { if (here !== me.here) { me.here = here; me.news++; } },
     head(/** @type {Vector3} */ out) { return out.set(me.x, me.height, me.z); },
-    dispose() { person.dispose(); },
+    dispose() { release(); person.dispose(); },
   });
+  return actor;
 }

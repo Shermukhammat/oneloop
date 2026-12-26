@@ -64,8 +64,8 @@ export function createTags(container, { onPick }) {
     },
     /** Marks the person whose details are open. @param {string|null} id */
     pick(id) { for (const [own, tag] of tags) tag.box.classList.toggle('picked', own === id); },
-    /** Whether there is room for more than the name. @param {boolean} roomy */
-    setRoomy(roomy) { layer.classList.toggle('roomy', roomy); },
+    /** How much a tag says: only the icon, the name too, or also what the work is about. @param {'icon'|'name'|'all'} size */
+    setSize(size) { layer.dataset.size = size; },
     /**
      * Follows the heads. The person closest to the viewer keeps their place and
      * the tags behind move up, slowly, so they never cover each other.

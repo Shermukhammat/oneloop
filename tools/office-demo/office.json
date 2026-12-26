@@ -2,7 +2,18 @@
  "name": "Aurora",
  "accent": "#4c8f7a",
  "logo": null,
- "team": [
+ "teams": [
+  {
+   "id": "product",
+   "name": "Product"
+  },
+  {
+   "id": "growth",
+   "name": "Growth",
+   "accent": "#8a5a7f"
+  }
+ ],
+ "people": [
   {
    "role": "Project manager",
    "id": "s",
@@ -19,7 +30,8 @@
     "hair": "short",
     "beard": true,
     "skin": "#dba67c"
-   }
+   },
+   "team": "product"
   },
   {
    "role": "Designer",
@@ -38,7 +50,8 @@
     "hairColor": "#3a261d",
     "skin": "#f3cfb3",
     "legsColor": "#4a4658"
-   }
+   },
+   "team": "product"
   },
   {
    "role": "Frontend",
@@ -55,7 +68,8 @@
     "topColor": "#4f8fe0",
     "hair": "side",
     "glasses": true
-   }
+   },
+   "team": "product"
   },
   {
    "role": "Backend",
@@ -72,7 +86,8 @@
     "topColor": "#3f9e78",
     "hair": "doppi",
     "skin": "#dba67c"
-   }
+   },
+   "team": "product"
   },
   {
    "role": "Mobile",
@@ -90,7 +105,8 @@
     "hair": "curly",
     "headphones": true,
     "skin": "#c68c5f"
-   }
+   },
+   "team": "product"
   },
   {
    "role": "Testing",
@@ -107,6 +123,101 @@
     "topColor": "#d8574f",
     "hair": "scarf",
     "gearColor": "#3d7f8c"
+   },
+   "team": "product"
+  },
+  {
+   "role": "Growth lead",
+   "id": "k",
+   "name": "Kamila",
+   "team": "growth",
+   "lead": true,
+   "seat": 0,
+   "kind": "lead",
+   "color": "#3f7fae",
+   "doing": "plan",
+   "about": "the launch",
+   "look": {
+    "top": "blazer",
+    "topColor": "#5a4636",
+    "hair": "bun",
+    "hairColor": "#3a261d",
+    "skin": "#eabd98"
+   }
+  },
+  {
+   "role": "Writer",
+   "id": "r",
+   "name": "Rustam",
+   "team": "growth",
+   "lead": false,
+   "seat": 1,
+   "kind": "writing",
+   "color": "#c2608f",
+   "doing": "write",
+   "about": "post.md",
+   "look": {
+    "top": "shirt",
+    "topColor": "#c2608f",
+    "hair": "crop",
+    "glasses": true,
+    "skin": "#dba67c"
+   }
+  },
+  {
+   "role": "Analyst",
+   "id": "l",
+   "name": "Lola",
+   "team": "growth",
+   "lead": false,
+   "seat": 2,
+   "kind": "backend",
+   "color": "#5b8f3f",
+   "doing": "read",
+   "about": "the numbers",
+   "look": {
+    "top": "tee",
+    "topColor": "#5b8f3f",
+    "hair": "bob",
+    "skin": "#f3cfb3"
+   }
+  },
+  {
+   "role": "Video",
+   "id": "d",
+   "name": "Daler",
+   "team": "growth",
+   "lead": false,
+   "seat": 3,
+   "kind": "design",
+   "color": "#7a68c9",
+   "doing": "design",
+   "about": "the cover",
+   "look": {
+    "top": "hoodie",
+    "topColor": "#7a68c9",
+    "hair": "short",
+    "headphones": true,
+    "skin": "#a06b45"
+   }
+  },
+  {
+   "role": "Support",
+   "id": "m",
+   "name": "Mira",
+   "team": "growth",
+   "lead": false,
+   "seat": 4,
+   "kind": "other",
+   "color": "#c98a2e",
+   "doing": "talk",
+   "about": "a customer",
+   "look": {
+    "top": "shirt",
+    "topColor": "#c98a2e",
+    "hair": "pony",
+    "hairColor": "#5d3c28",
+    "skin": "#eabd98"
    }
   }
  ],
@@ -114,52 +225,98 @@
   {
    "title": "Payment by Click",
    "status": "planning",
-   "agent": "t"
+   "agent": "t",
+   "team": "product"
   },
   {
    "title": "Course search",
    "status": "planning",
-   "agent": "j"
+   "agent": "j",
+   "team": "product"
   },
   {
    "title": "Student profile page",
    "status": "planning",
-   "agent": "n"
+   "agent": "n",
+   "team": "product"
   },
   {
    "title": "Push notices",
    "status": "planning",
-   "agent": "u"
+   "agent": "u",
+   "team": "product"
   },
   {
    "title": "Sign-in page for schools",
    "status": "in_progress",
-   "agent": "j"
+   "agent": "j",
+   "team": "product"
   },
   {
    "title": "Lesson video player",
    "status": "in_progress",
-   "agent": "u"
+   "agent": "u",
+   "team": "product"
   },
   {
    "title": "Daily backups",
    "status": "in_review",
-   "agent": "t"
+   "agent": "t",
+   "team": "product"
   },
   {
    "title": "Six colour skins",
    "status": "done",
-   "agent": "n"
+   "agent": "n",
+   "team": "product"
   },
   {
    "title": "Teacher panel on phones",
    "status": "done",
-   "agent": "j"
+   "agent": "j",
+   "team": "product"
   },
   {
    "title": "Bot menu button",
    "status": "done",
-   "agent": "t"
+   "agent": "t",
+   "team": "product"
+  },
+  {
+   "title": "Post about the new skins",
+   "status": "in_progress",
+   "agent": "r",
+   "team": "growth"
+  },
+  {
+   "title": "Video for the front page",
+   "status": "in_progress",
+   "agent": "d",
+   "team": "growth"
+  },
+  {
+   "title": "Prices of other shops",
+   "status": "in_review",
+   "agent": "l",
+   "team": "growth"
+  },
+  {
+   "title": "Answers for customers",
+   "status": "planning",
+   "agent": "m",
+   "team": "growth"
+  },
+  {
+   "title": "Poster for schools",
+   "status": "planning",
+   "agent": "d",
+   "team": "growth"
+  },
+  {
+   "title": "Text for the channel",
+   "status": "done",
+   "agent": "r",
+   "team": "growth"
   }
  ]
 }

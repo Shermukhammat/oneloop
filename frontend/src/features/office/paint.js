@@ -73,6 +73,63 @@ export function planks() {
   return map;
 }
 
+/** Kitchen tiles, 1.2 m square, in two quiet tones. */
+export function tiles() {
+  const size = 512, n = 4, [canvas, g] = sheet(size, size), roll = dice(9), step = size / n;
+  g.fillStyle = '#c9c4ba'; g.fillRect(0, 0, size, size);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    g.fillStyle = blend((i + j) % 2 ? '#f1ede4' : '#d5dcd8', '#ffffff', roll() * 0.18); g.beginPath(); g.roundRect(i * step + 1.5, j * step + 1.5, step - 3, step - 3, 5); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(i * step + 6, j * step + 3, step - 12, 2);
+  }
+  const map = texture(canvas); map.wrapS = map.wrapT = RepeatWrapping;
+  return map;
+}
+
+/** The short threads of a carpet, 0.8 m square, for a colour to be laid over. */
+export function weave() {
+  const size = 256, [canvas, g] = sheet(size, size), roll = dice(21);
+  g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5200; i++) { const x = roll() * size, y = roll() * size, tone = Math.round(214 + roll() * 41); g.fillStyle = `rgba(${tone},${tone},${tone},0.75)`; g.fillRect(x, y, 1 + roll() * 2.4, 1 + roll()); }
+  const map = texture(canvas, 4); map.wrapS = map.wrapT = RepeatWrapping;
+  return map;
+}
+
+/** The ceiling from below, 2.4 m square: plates and one flat light. */
+export function panels(/** @type {boolean} */ night) {
+  const size = 512, [canvas, g] = sheet(size, size), half = size / 2;
+  g.fillStyle = night ? '#5b5a63' : '#e9e6df'; g.fillRect(0, 0, size, size); g.strokeStyle = night ? '#484750' : '#cdc9c0'; g.lineWidth = 4;
+  for (const [x, y] of [[0, 0], [half, 0], [0, half], [half, half]]) g.strokeRect(x, y, half, half);
+  g.save(); g.shadowColor = night ? '#ffdca6' : '#ffffff'; g.shadowBlur = night ? 70 : 26; g.fillStyle = night ? '#fff0d6' : '#ffffff'; g.beginPath(); g.roundRect(half * 0.12, half * 0.30, half * 0.76, half * 0.40, 10); g.fill(); g.restore();
+  const map = texture(canvas, 4); map.wrapS = map.wrapT = RepeatWrapping;
+  return map;
+}
+
+/** Glass: hardly there, with a few slanted bands of light. */
+export function glassSheen() {
+  const size = 512, [canvas, g] = sheet(size, size);
+  g.fillStyle = 'rgba(226,240,244,0.13)'; g.fillRect(0, 0, size, size);
+  for (const [at, wide, light] of [[0.10, 0.16, 0.13], [0.31, 0.05, 0.10], [0.62, 0.22, 0.10], [0.90, 0.04, 0.12]]) {
+    for (const x of [at, at - 1, at + 1]) {
+      g.fillStyle = `rgba(255,255,255,${light})`; g.beginPath(); g.moveTo(x * size, size); g.lineTo((x + wide) * size, size); g.lineTo((x + wide + 0.42) * size, 0); g.lineTo((x + 0.42) * size, 0); g.fill();
+    }
+  }
+  const map = texture(canvas, 2); map.wrapS = map.wrapT = RepeatWrapping;
+  return map;
+}
+
+/** Small dark plates with the names of rooms, one under the other. `sizes` tells how many times wider than high each one is. */
+export function signs(/** @type {string[]} */ names) {
+  const high = 128, wide = high * 8, [canvas, g] = sheet(wide, high * names.length), size = 58;
+  g.font = `600 ${size}px ${FACE}`; g.textBaseline = 'middle';
+  const sizes = names.map((name, i) => {
+    const text = lines(g, name, wide - 110, 1)[0], long = Math.min(wide, Math.ceil(g.measureText(text).width) + 92);
+    g.fillStyle = '#2a2f38'; g.beginPath(); g.roundRect(2, i * high + 14, long - 4, high - 28, 26); g.fill();
+    g.fillStyle = '#ffffff'; g.fillText(text, 46, i * high + high / 2 + 3);
+    return long / high;
+  });
+  return { canvas, sizes };
+}
+
 /** What the windows look out on. One picture covers all of them, so the view runs on from one to the next. */
 export function sky(/** @type {boolean} */ night) {
   const w = 1024, h = 512, [canvas, g] = sheet(w, h), roll = dice(12);
@@ -204,8 +261,8 @@ export function taskWall(/** @type {CanvasRenderingContext2D} */ g, /** @type {W
 }
 
 /** What a screen can show, in the order of the sheet's tiles. */
-export const SCREENS = Object.freeze(['idle', 'code', 'terminal', 'browser', 'reading', 'design', 'checks', 'chat', 'board']);
-export const SCREEN_GRID = 3;
+export const SCREENS = Object.freeze(['idle', 'code', 'terminal', 'browser', 'reading', 'design', 'checks', 'chat', 'board', 'race', 'space', 'graph']);
+export const SCREEN_GRID = 4;
 
 /** All screens on one sheet; every tile runs on from its bottom to its top, so it can scroll. */
 export function screens(/** @type {string} */ accent, /** @type {CanvasImageSource|null} */ logo, /** @type {string} */ name) {
@@ -276,6 +333,27 @@ export function screens(/** @type {string} */ accent, /** @type {CanvasImageSour
       });
     },
   };
+  Object.assign(draw, {
+    race(/** @type {() => number} */ roll) {
+      // a road from above that runs on without an end
+      g.fillStyle = '#6fbf73'; g.fillRect(0, 0, tw, th); g.fillStyle = '#4b505c'; g.fillRect(150, 0, 212, th);
+      for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#f6f4ef' : '#d8574f'; g.fillRect(140, i * 48, 10, 48); g.fillRect(362, i * 48, 10, 48); g.fillStyle = '#f2f3f5'; g.fillRect(252, i * 48 + 8, 8, 26); }
+      for (let i = 0; i < 10; i++) { const x = i % 2 ? 26 + roll() * 84 : 402 + roll() * 84, y = 24 + i * 25; g.fillStyle = '#3f8f52'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.fillStyle = '#56a866'; g.beginPath(); g.arc(x - 4, y - 4, 9, 0, 7); g.fill(); }
+      for (const [x, y, c] of /** @type {[number, number, string][]} */ ([[196, 60, '#f2c14b'], [304, 148, '#4f7fc4'], [212, 214, '#e8edf5']])) { g.fillStyle = c; g.beginPath(); g.roundRect(x - 15, y - 26, 30, 52, 9); g.fill(); g.fillStyle = '#23272f'; g.fillRect(x - 10, y - 12, 20, 11); }
+    },
+    space(/** @type {() => number} */ roll) {
+      g.fillStyle = '#0d1026'; g.fillRect(0, 0, tw, th);
+      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + roll() * 0.6})`; g.fillRect(roll() * tw, roll() * th, 3, 3); }
+      for (let i = 0; i < 9; i++) { const x = 60 + (i % 3) * 170 + roll() * 60, y = 24 + Math.floor(i / 3) * 96 + roll() * 30; g.fillStyle = ['#ff6b8a', '#6fe0c8', '#ffd166'][i % 3]; for (const [a, b] of [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [3, 1], [1, 1], [2, 1], [-1, 2], [4, 2], [1, 2], [2, 2]]) g.fillRect(x + a * 9, y + b * 9, 8, 8); }
+    },
+    graph() {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, tw, th); mark(g, logo, name, accent, 26, 22, 44);
+      g.fillStyle = '#2b2f36'; g.beginPath(); g.roundRect(86, 30, 170, 13, 6); g.fill(); g.fillStyle = '#b6bcc6'; g.beginPath(); g.roundRect(86, 52, 110, 9, 4); g.fill();
+      g.strokeStyle = '#e6e8ec'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(30, 112 + i * 44); g.lineTo(tw - 30, 112 + i * 44); g.stroke(); }
+      const high = [38, 54, 47, 76, 90, 84, 118, 136];
+      high.forEach((h, i) => { g.fillStyle = i === 7 ? accent : blend(accent, '#ffffff', 0.62); g.beginPath(); g.roundRect(48 + i * 55, 246 - h, 32, h, [7, 7, 0, 0]); g.fill(); });
+    },
+  });
   SCREENS.forEach((kind, i) => {
     g.save(); g.translate((i % SCREEN_GRID) * tw, Math.floor(i / SCREEN_GRID) * th); g.beginPath(); g.rect(0, 0, tw, th); g.clip(); draw[kind](dice(i + 3)); g.restore();
   });

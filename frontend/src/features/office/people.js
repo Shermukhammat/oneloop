@@ -3,7 +3,7 @@
 /** Dresses the office people: picks the parts of a look, paints them and joins them into one skinned mesh. */
 
 import {
-  AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, Matrix3, Matrix4, MeshLambertMaterial, Skeleton, SkinnedMesh, Sphere, Vector3,
+  AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, Matrix3, Matrix4, MeshLambertMaterial, Object3D, Skeleton, SkinnedMesh, Sphere, Vector3,
 } from '../../../vendor/three/three.module.js';
 
 /** Region numbers that tools/office3d/people.py writes into the green channel. */
@@ -124,11 +124,14 @@ export function createPerson(model, look) {
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(rig, mesh);
   mesh.bind(skeleton, new Matrix4());
+  /** Which way is up in a bone's own space while the person stands upright. */
+  const upIn = (/** @type {string} */ name) => new Vector3(0, 1, 0).applyMatrix3(new Matrix3().setFromMatrix4(model.inverses[model.bones.findIndex(bone => bone.name === name)])).normalize();
+  // the head gets a joint of its own for looking around, so that never mixes with what the clips do
+  const head = /** @type {Bone} */ (bones.get('head')), neck = /** @type {Bone} */ (head.parent), joint = new Object3D(), pivot = head.position.clone(), axis = upIn(neck.name), offset = new Vector3();
+  joint.matrixAutoUpdate = false; neck.add(joint); joint.add(head);
   const mixer = new AnimationMixer(group);
   const actions = new Map(model.clips.map(clip => [clip.name, mixer.clipAction(clip)]));
 
-  /** Which way is up in a bone's own space while the person stands upright. */
-  const upIn = (/** @type {string} */ name) => new Vector3(0, 1, 0).applyMatrix3(new Matrix3().setFromMatrix4(model.inverses[model.bones.findIndex(bone => bone.name === name)])).normalize();
   const eyes = /** @type {Bone} */ (bones.get('eyes')), mouth = /** @type {Bone} */ (bones.get('mouth')), brows = /** @type {Bone} */ (bones.get('brows'));
   const tall = upIn('eyes'), browsUp = upIn('head'), browsRest = brows.position.clone();
   const stretch = (/** @type {Bone} */ bone, /** @type {number} */ high, /** @type {number} */ wide = 1) => bone.scale.set(
@@ -141,6 +144,8 @@ export function createPerson(model, look) {
       stretch(eyes, Math.max(0.1, open)); stretch(mouth, 1 + talk * 2.4, 1 - 0.18 * talk);
       brows.position.copy(browsRest).addScaledVector(browsUp, lift);
     },
+    /** Turns the head to the side, in radians. @param {number} angle */
+    turnHead(angle) { joint.matrix.makeRotationAxis(axis, angle); joint.matrix.setPosition(offset.copy(pivot).sub(pivot.clone().applyMatrix4(joint.matrix))); joint.matrixWorldNeedsUpdate = true; },
     /** @param {number} amount 0 is gone, 1 is all there */
     setSolid(amount) { solid.value = amount; mesh.castShadow = amount > 0.5; },
     dispose() { mixer.stopAllAction(); mesh.geometry.dispose(); material.dispose(); skeleton.dispose(); },

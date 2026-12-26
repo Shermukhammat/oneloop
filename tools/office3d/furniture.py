@@ -733,8 +733,186 @@ def bin_():
     return p.finish()
 
 
+def meeting_table():
+    """Long side along Y, with room for three people on each."""
+    p = Piece("meeting_table")
+    p.slab(1.06, 2.36, 0.030, (0, 0, 0.592), OAK, 0.20, 0.008)
+    p.slab(0.90, 2.18, 0.026, (0, 0, 0.564), OAK_DARK, 0.16, 0.004)
+    for s in (-1, 1):
+        p.box((0.50, 0.075, 0.54), (0, s * 0.68, 0.290), COAL, 0.012, top=(0.72, 1))
+        p.slab(0.72, 0.16, 0.022, (0, s * 0.68, 0.011), COAL, 0.05, 0.006)
+    p.box((0.055, 1.30, 0.055), (0, 0, 0.420), COAL, 0.010)
+    p.slab(0.13, 0.36, 0.006, (0, 0, 0.609), COAL, 0.02, 0.002)
+    for x, y, turn, color in ((-0.27, -0.62, 0.10, WHITE), (0.29, 0.10, -0.16, WHITE), (0.27, -0.70, -0.06, "#dfe8f4")):
+        p.box((0.19, 0.26, 0.004), (x, y, 0.609), color, 0, (0, 0, turn), 1)
+    p.box((0.17, 0.24, 0.014), (-0.28, 0.52, 0.614), "#46546b", 0.004, (0, 0, 0.14))
+    for x, y in ((-0.13, -0.38), (0.15, 0.40), (0.14, -0.98)):
+        p.lathe([(0, 0), (0.024, 0), (0.032, 0.052), (0.029, 0.052), (0.026, 0.040), (0, 0.040)], (x, y, 0.607), WHITE, 18)
+    return p.finish()
+
+
+def tv_stand():
+    p = Piece("tv_stand")
+    p.box((1.36, 0.036, 0.800), (0, 0, 1.160), COAL, 0.012, seg=3)
+    p.box((0.56, 0.050, 0.420), (0, 0.038, 1.140), NIGHT, 0.012)
+    for s in (-1, 1):
+        p.box((0.050, 0.045, 1.020), (s * 0.24, 0.060, 0.570), COAL, 0.010)
+        p.box((0.055, 0.620, 0.040), (s * 0.34, 0.030, 0.062), COAL, 0.014)
+        for y in (-0.24, 0.30):
+            p.lathe([(0, -0.012), (0.026, -0.012), (0.030, 0), (0.026, 0.012), (0, 0.012)], (s * 0.34, y, 0.030), NIGHT, 14, (0, np.pi / 2, 0))
+    p.box((0.74, 0.045, 0.045), (0, 0.055, 0.080), COAL, 0.010)
+    p.slab(0.70, 0.30, 0.024, (0, 0.020, 0.480), OAK, 0.03, 0.006)
+    p.box((0.250, 0.170, 0.048), (-0.12, 0.010, 0.516), WHITE, 0.014, seg=3)
+    p.box((0.060, 0.004, 0.006), (-0.16, -0.076, 0.516), BLUE, 0)
+    p.screen(1.300, 0.740, (0, -0.0190, 1.160))
+    return p.finish()
+
+
+def table_tennis():
+    """Long side along Y; the players stand at both ends."""
+    p = Piece("table_tennis")
+    wide, long, high, top = 1.26, 2.32, 0.620, "#2f6d9c"
+    for s in (-1, 1):
+        p.box((wide, long / 2 - 0.003, 0.024), (0, s * long / 4, high), top, 0.005)
+        p.box((wide - 0.10, long / 2 - 0.10, 0.045), (0, s * long / 4, high - 0.034), COAL, 0.006)
+        for x in (-1, 1):
+            p.tube([(x * 0.50, s * 0.30, high - 0.05), (x * 0.50, s * 0.30, 0.045)], 0.020, STEEL, 10)
+            p.tube([(x * 0.50, s * 0.92, high - 0.05), (x * 0.50, s * 0.92, 0.045)], 0.020, STEEL, 10)
+            p.lathe([(0, -0.014), (0.030, -0.014), (0.034, 0), (0.030, 0.014), (0, 0.014)], (x * 0.50, s * 0.30, 0.034), COAL, 14, (0, np.pi / 2, 0))
+            p.rod(0.026, 0.045, (x * 0.50, s * 0.92, 0), COAL, 0.022, 12)
+        p.tube([(-0.50, s * 0.30, 0.20), (0.50, s * 0.30, 0.20)], 0.013, STEEL, 8)
+        p.tube([(-0.50, s * 0.92, 0.20), (0.50, s * 0.92, 0.20)], 0.013, STEEL, 8)
+        p.box((wide - 0.02, 0.018, 0.0012), (0, s * (long / 2 - 0.014), high + 0.0124), WHITE, 0)
+        for x in (-1, 1):
+            p.box((0.018, long / 2 - 0.012, 0.0012), (x * (wide / 2 - 0.014), s * long / 4, high + 0.0124), WHITE, 0)
+    p.box((0.007, long - 0.03, 0.0012), (0, 0, high + 0.0124), WHITE, 0)
+    p.box((wide + 0.13, 0.006, 0.104), (0, 0, high + 0.066), "#c9d3da", 0, seg=1)
+    p.box((wide + 0.13, 0.010, 0.016), (0, 0, high + 0.122), WHITE, 0.003)
+    for x in (-1, 1):
+        p.rod(0.010, 0.150, (x * (wide / 2 + 0.065), 0, high - 0.014), COAL, n=10)
+        p.box((0.090, 0.040, 0.020), (x * (wide / 2 + 0.030), 0, high - 0.016), COAL, 0.005)
+    return p.finish()
+
+
+def arcade():
+    """A game machine; the player stands in front of its stick and buttons."""
+    p = Piece("arcade")
+    side = [(-0.27, 0.00), (0.33, 0.00), (0.33, 1.62), (-0.24, 1.62), (-0.30, 1.56), (-0.28, 1.42), (-0.05, 1.36), (-0.15, 0.94), (-0.40, 0.86), (-0.41, 0.75), (-0.27, 0.66)]
+    stand = (np.pi / 2, 0, np.pi / 2)
+    for s in (-1, 1):
+        p.prism(side, 0.030, (s * 0.315, 0, 0), RED, 0.006, OFFICE, stand)
+    inner = [(-0.24, 0.02), (0.30, 0.02), (0.30, 1.58), (-0.22, 1.58), (-0.27, 1.54), (-0.255, 1.44), (-0.02, 1.38), (-0.12, 0.945), (-0.375, 0.862), (-0.385, 0.765), (-0.24, 0.67)]
+    p.prism(inner, 0.604, (0, 0, 0), COAL, 0.004, 1.0, stand)
+    # the lit name, the frame of the screen and the controls
+    p.box((0.560, 0.016, 0.100), (0, -0.270, 1.492), "#ffd772", 0.005, (0.10, 0, 0))
+    for i, color in enumerate((RED, BLUE, "#5aa86f", ORANGE)):
+        p.box((0.060, 0.010, 0.044), (-0.150 + i * 0.100, -0.280, 1.492), color, 0.004, (0.10, 0, 0))
+    tilt = -np.arctan2(0.10, 0.435)
+    p.box((0.560, 0.014, 0.430), (0, -0.082, 1.158), NIGHT, 0.006, (tilt, 0, 0))
+    p.screen(0.470, 0.352, (0, -0.0915, 1.160), (tilt, 0, 0))
+    slope = np.arctan2(0.083, 0.255)
+    at = lambda x, y: (x, -0.248 + y, 0.9085 + y * np.tan(slope))
+    p.rod(0.007, 0.062, at(-0.150, 0), STEEL, n=8, rot=(slope, 0, 0))
+    top = np.array(at(-0.150, 0)) + (0, -0.060 * np.sin(slope), 0.060 * np.cos(slope))
+    p.lathe([(0, -0.021), (0.015, -0.015), (0.021, 0), (0.015, 0.015), (0, 0.021)], top, RED, 14)
+    for i, color in enumerate((YELLOW, RED, BLUE, "#5aa86f", WHITE, ORANGE)):
+        p.lathe([(0.021, 0), (0.021, 0.008), (0.015, 0.013), (0, 0.013)], at(0.060 + (i % 3) * 0.066, 0.028 - (i // 3) * 0.062), color, 14, (slope, 0, 0))
+    p.box((0.300, 0.010, 0.240), (0, -0.244, 0.330), NIGHT, 0.006)
+    for x in (-0.060, 0.060):
+        p.box((0.050, 0.012, 0.076), (x, -0.250, 0.360), STEEL, 0.004)
+        p.box((0.030, 0.008, 0.010), (x, -0.256, 0.372), YELLOW, 0)
+    return p.finish()
+
+
+def bean_bag():
+    p = Piece("bean_bag")
+    p.lathe([(0, 0.004), (0.300, 0.004), (0.395, 0.050), (0.425, 0.130), (0.400, 0.220), (0.330, 0.300), (0.225, 0.352), (0.110, 0.378), (0, 0.384)], (0, 0, 0), FELT, 40, mark=OWN, sharp=80)
+    me = p.parts[-1][0]
+    for v in me.vertices:
+        x, y, z = v.co
+        back = np.clip((y + 0.06) / 0.42, 0, 1)
+        lift = back * back * (3 - 2 * back)
+        dent = 0.125 * np.exp(-(x * x / 0.050 + (y + 0.075) ** 2 / 0.042)) * np.clip((z - 0.16) / 0.12, 0, 1)
+        folds = 0.007 * np.sin(7 * np.arctan2(y, x)) * np.clip(z / 0.12, 0, 1) * np.clip((0.40 - z) / 0.1, 0, 1)
+        v.co = (x * (1 + folds * 3), y * (1 + folds * 3) + 0.10 * lift * z / 0.38, max(0.004, z * (1 + 0.72 * lift) - dent))
+    top = max(me.vertices, key=lambda v: v.co.z).co
+    p.tube([(-0.050, top[1] - 0.005, top[2] - 0.012), (-0.030, top[1] + 0.005, top[2] + 0.034), (0.030, top[1] + 0.005, top[2] + 0.034), (0.050, top[1] - 0.005, top[2] - 0.012)], 0.012, FELT, 8, OWN)
+    return p.finish()
+
+
+def high_table():
+    p = Piece("high_table")
+    p.lathe([(0, 0), (0.352, 0), (0.360, 0.008), (0.360, 0.024), (0.352, 0.032), (0, 0.032)], (0, 0, 0.880), OAK, 44)
+    p.lathe([(0, 0), (0.260, 0), (0.262, 0.010), (0.080, 0.028), (0.030, 0.050), (0.026, 0.860), (0.090, 0.880), (0, 0.880)], (0, 0, 0), COAL, 32)
+    p.lathe([(0, 0), (0.044, 0), (0.056, 0.070), (0.050, 0.070), (0.046, 0.056), (0, 0.056)], (0.06, 0.10, 0.912), CLAY, 20)
+    rng = np.random.default_rng(5)
+    for i in range(14):
+        a, tall = i * 2.4, 0.07 + rng.random() * 0.05
+        base = np.array([0.06, 0.10, 0.962]) + 0.018 * np.array([np.cos(a), np.sin(a), 0])
+        p.leaf(base, base + np.array([np.cos(a) * 0.055, np.sin(a) * 0.055, tall]), 0.030, LEAF if i % 2 else LEAF_DARK, 0.2, 0.2, 3)
+    return p.finish(reach=0.30)
+
+
+def stool():
+    p = Piece("stool")
+    p.lathe([(0, 0), (0.150, 0), (0.168, 0.012), (0.170, 0.030), (0.155, 0.046), (0, 0.052)], (0, 0, 0.565), WALNUT, 28)
+    for i in range(4):
+        a = np.pi / 4 + i * np.pi / 2
+        p.tube([(np.cos(a) * 0.105, np.sin(a) * 0.105, 0.568), (np.cos(a) * 0.185, np.sin(a) * 0.185, 0.004)], 0.0115, COAL, 8)
+    ring = [(np.cos(a) * 0.158, np.sin(a) * 0.158, 0.205) for a in np.linspace(0, TAU, 25)]
+    p.tube(ring, 0.0085, COAL, 6)
+    return p.finish(reach=0.30)
+
+
+def fridge():
+    p = Piece("fridge")
+    p.box((0.660, 0.560, 1.560), (0, 0.040, 0.830), SAGE, 0.040, seg=5)
+    p.box((0.560, 0.460, 0.060), (0, 0.040, 0.030), COAL, 0.006)
+    for z, h in ((0.610, 1.050), (1.372, 0.440)):
+        p.box((0.650, 0.060, h), (0, -0.262, z), SAGE, 0.026, seg=5)
+    for z, h in ((0.900, 0.300), (1.260, 0.150)):
+        p.tube([(-0.255, -0.290, z - h / 2), (-0.255, -0.330, z - h / 2 + 0.02), (-0.255, -0.330, z + h / 2 - 0.02), (-0.255, -0.290, z + h / 2)], 0.011, SILVER, 10)
+    p.box((0.110, 0.004, 0.130), (0.090, -0.2935, 0.960), WHITE, 0, (0, 0.06, 0), 1)
+    p.box((0.095, 0.004, 0.095), (0.200, -0.2935, 1.060), YELLOW, 0, (0, -0.10, 0), 1)
+    p.box((0.085, 0.004, 0.085), (0.060, -0.2935, 1.090), "#f0a7a0", 0, (0, 0.12, 0), 1)
+    for x, z, color in ((0.090, 1.012, RED), (0.200, 1.096, BLUE), (0.060, 1.122, COAL), (0.180, 1.440, ORANGE)):
+        p.lathe([(0.012, 0), (0.012, 0.007), (0, 0.009)], (x, -0.2935, z), color, 12, (np.pi / 2, 0, 0))
+    return p.finish()
+
+
+def daybed():
+    """A low bed along X, the pillow at -X."""
+    p = Piece("daybed")
+    p.slab(1.96, 0.84, 0.070, (0, 0, 0.165), OAK, 0.06, 0.010)
+    for x in (-0.84, 0.84):
+        for y in (-0.32, 0.32):
+            p.rod(0.020, 0.132, (x, y, 0), OAK_DARK, 0.026, 12)
+    p.box((0.060, 0.820, 0.330), (-0.960, 0, 0.300), OAK, 0.020, seg=3)
+    p.box((1.840, 0.760, 0.150), (0.030, 0, 0.272), CREAM, 0.055, seg=5)
+    p.box((0.330, 0.560, 0.110), (-0.720, 0, 0.385), WHITE, 0.050, (0, -0.16, 0), 5)
+    p.box((0.560, 0.790, 0.050), (0.640, 0, 0.342), SAGE, 0.022, seg=4, mark=OFFICE)
+    p.box((0.060, 0.800, 0.056), (0.370, 0, 0.345), WHITE, 0.022, seg=3)
+    return p.finish()
+
+
+def planter():
+    """A long box of leaves that parts one place from another."""
+    p = Piece("planter")
+    p.box((1.160, 0.270, 0.440), (0, 0, 0.240), WHITE, 0.014, seg=3)
+    p.box((1.060, 0.200, 0.030), (0, 0, 0.018), COAL, 0.004)
+    p.box((1.110, 0.220, 0.020), (0, 0, 0.456), SOIL, 0)
+    rng = np.random.default_rng(11)
+    for i in range(46):
+        x, y = -0.52 + 1.04 * ((i * 0.618) % 1), (rng.random() - 0.5) * 0.15
+        a, tall, lean = rng.random() * TAU, 0.24 + rng.random() * 0.22, 0.09 + rng.random() * 0.10
+        base = np.array([x, y, 0.455])
+        p.leaf(base, base + np.array([np.cos(a) * lean, np.sin(a) * lean * 0.7, tall]), 0.070 + rng.random() * 0.030, (LEAF, LEAF_DARK, "#7db06b")[i % 3], 0.22, 0.2, 4)
+    return p.finish(rays=48)
+
+
 ALL = [
     desk, divider, pm_desk, chair, monitor, monitor_light, keyboard, mouse, lamp, desk_plant, desk_mug, books, tablet, phones, duck, checklist,
     sofa, coffee_table, rug, floor_lamp, plant_big, plant_snake, shelf, coffee_bar, bar_shelf, water_cooler, whiteboard, task_wall, sign_wall,
     window, clock, clock_hour, clock_minute, pad, pad_ring, bin_,
+    meeting_table, tv_stand, table_tennis, arcade, bean_bag, high_table, stool, fridge, daybed, planter,
 ]

@@ -115,4 +115,41 @@ def phone():
     return p.rest()
 
 
-ALL = [mug, card, card_up, marker, phone]
+def paddle():
+    """A table tennis paddle: the handle across the palm, the blade beyond the thumb."""
+    p = Held("hand_paddle", motion.rally(motion.RALLY_HIT))
+    out = norm(p.palm)
+    to = norm(p.thumb * 0.80 + p.along * 0.60)
+    grip = p.wrist + p.along * 0.072 + out * 0.020
+    side = np.cross(to, out)
+    rot = _turn(side, to, np.cross(side, to))
+    p.box((0.026, 0.110, 0.022), grip - to * 0.010, "#c79f70", 0.008, rot, 3)
+    ring = [(0.079 * np.cos(a) * (1.0 if np.sin(a) > -0.6 else 0.86), 0.083 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 33)[:-1]]
+    middle = grip + to * 0.118
+    face = np.cross(side, to)
+    p.prism(ring, 0.006, middle, "#d9b483", 0.001, 1.0, rot)
+    p.prism([(x * 0.985, y * 0.985) for x, y in ring], 0.0026, middle + face * 0.0042, "#d8574f", 0.0005, 1.0, rot)
+    p.prism([(x * 0.985, y * 0.985) for x, y in ring], 0.0026, middle - face * 0.0042, COAL, 0.0005, 1.0, rot)
+    return p.rest()
+
+
+def gamepad():
+    p = Held("hand_gamepad", motion.play(0.0))
+    middle = np.array([0.0, -0.335, 0.560]) + np.array([0, -0.078, 0.052])
+    right, up = np.array([1.0, 0, 0]), norm(np.array([0, 0.50, 0.86]))
+    away = np.cross(up, right)
+    rot = _turn(right, away, up)
+    at = lambda x, y, z: middle + right * x + away * y + up * z
+    p.box((0.150, 0.082, 0.026), at(0, 0, 0), WHITE, 0.012, rot, 3)
+    for s in (-1, 1):
+        p.box((0.044, 0.086, 0.030), at(s * 0.064, -0.034, -0.004), WHITE, 0.014, rot, 3)
+        p.lathe([(0.0125, 0), (0.0125, 0.010), (0, 0.011)], at(s * 0.028, -0.014, 0.012), COAL, 12, rot)
+    for x, y, color in ((0.056, 0.014, "#5aa86f"), (0.070, 0.0, "#d8574f"), (0.042, 0.0, "#4f7fc4"), (0.056, -0.014, "#f2c14b")):
+        p.lathe([(0.0062, 0), (0.0062, 0.0045), (0, 0.005)], at(x, y, 0.0125), color, 10, rot)
+    p.box((0.034, 0.010, 0.006), at(-0.056, 0.0, 0.014), COAL, 0.002, rot, 1)
+    p.box((0.010, 0.034, 0.006), at(-0.056, 0.0, 0.014), COAL, 0.002, rot, 1)
+    p.box((0.030, 0.010, 0.004), at(0, 0.018, 0.013), WHITE, 0.001, rot, 1, OWN)
+    return p.rest()
+
+
+ALL = [mug, card, card_up, marker, phone, paddle, gamepad]

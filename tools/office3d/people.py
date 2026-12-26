@@ -390,6 +390,7 @@ def blazer_trim(p):
     """The shirt inside the jacket and at its cuffs."""
     d = clip(torso(0.0115)(p), hem(p, 0.770), 0.008)
     d = cut(d, neckline(p, 0.058, 1.202), 0.006)
+    d = np.maximum(d, p[:, 1] + 0.030)  # only the front shows, and the back would poke through the jacket
     collar = ring(p, (0, 0.004, 1.207), (0, 0.12, 1), 0.0600, 0.0090)
     c = JOINT["hand.L"]
     cuff = mirrored(lambda q: tube(q, c - ARM * 0.060, c - ARM * 0.010, 0.0385, 0.0370))(p)
@@ -772,8 +773,10 @@ def weights(name, p):
     arm = smooth(-0.034, 0.034, trunk - limb) * smooth(-0.045, 0.060, s)
     if name in ("arms", "hands"):
         arm = smooth(-0.045, 0.030, s)
-    if name in ("face", "headscarf", "hair_long", "tee_trim", "lapels", "blazer_trim"):
+    if name in ("face", "headscarf", "hair_long", "tee_trim", "lapels"):
         arm = np.zeros(n)
+    if name == "blazer_trim":
+        arm = smooth(UPPER, UPPER + 0.08, s)  # the cuffs go with the arms, the shirt front stays
     parts = []
     _split(parts, ["upperarm", "forearm", "hand", "fingers"], s, [UPPER, UPPER + FORE, UPPER + FORE + 0.066], [0.046, 0.020, 0.012])
     if name not in ("arms", "hands"):

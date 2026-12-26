@@ -728,6 +728,172 @@ def relax(t):
     )
 
 
+# ---- free time and meetings ----
+
+
+def discuss(t):
+    """At a table with others: listens, nods, and explains with one hand now and then."""
+    b = wavey(t, 3)
+    say = keys(t, [(0.0, 0.0), (0.10, 0.0), (0.18, 1.0), (0.40, 1.0), (0.50, 0.0)])
+    nod = keys(t, [(0.0, 0.0), (0.60, 0.0), (0.64, 1.0), (0.68, 0.1), (0.72, 0.9), (0.78, 0.0)])
+    look = keys(t, [(0.0, 0.0), (0.16, 0.6), (0.36, 0.6), (0.52, -0.7), (0.84, -0.7), (0.95, 0.0)])
+    beat = wavey(t, 7) * say
+    low, high = np.array([-0.150, -0.345, DESK + 0.044]), np.array([-0.205, -0.380, DESK + 0.255])
+    at = low * (1 - say) + high * say + np.array([0.012 * beat, 0, 0.022 * beat])
+    return _at_desk(
+        hips_rot=np.array([0.06, 0, 0]),
+        spine=(0.09 + 0.004 * b, 0, 0.04 * look),
+        chest=(0.07 + 0.006 * b, 0.02 * look, 0.06 * look),
+        neck=(-0.05, 0, 0.12 * look),
+        head=(-0.02 + 0.15 * nod, 0.03 * look, 0.28 * look),
+        **{
+            "arm.R": hold(at, (-0.80, 0.42, -0.42), (0.52 - 0.60 * say, -0.80, -0.02 + 0.28 * say), (0.55 - 0.90 * say, 0.0, 0.84), 0.40 - 0.20 * say),
+            "arm.L": hold((0.150, -0.330, DESK + 0.042), (0.82, 0.40, -0.40), (-0.66, -0.75, -0.02), (-0.48, 0.0, 0.88), 0.42),
+        },
+        **_legs_down(tuck=0.4, spread=0.3),
+    )
+
+
+RALLY_HIT = 0.44  # the part of the swing at which the ball meets the paddle
+
+
+def rally(t):
+    """One stroke of table tennis; two players do it half a turn apart."""
+    points = [0.0, 0.26, RALLY_HIT, 0.62, 0.92]
+    along = lambda *values: keys(t, list(zip(points, values)))
+    at = along((-0.150, -0.330, 0.850), (-0.420, -0.120, 0.790), (-0.275, -0.440, 0.850), (0.020, -0.430, 1.060), (-0.140, -0.330, 0.860))
+    fingers = along((0.20, -0.96, 0.05), (-0.80, -0.52, -0.25), (-0.60, -0.78, -0.05), (0.62, -0.62, 0.42), (0.22, -0.95, 0.06))
+    thumb = along((0.15, 0.10, 1.0), (-0.10, 0.10, 1.0), (0.05, 0.05, 1.0), (0.40, 0.30, 0.85), (0.15, 0.10, 1.0))
+    twist = along(0.0, -0.55, -0.02, 0.36, 0.02)
+    weight = along(0.0, -1.0, 0.3, 1.0, 0.1)
+    bounce = wavey(t, 2)
+    return pose(
+        hips=(0.030 * weight, 0.045, -0.072 + 0.010 * bounce),
+        hips_rot=(0.20, -0.02 * weight, 0.45 * twist),
+        spine=(0.10, 0.02 * weight, 0.25 * twist),
+        chest=(0.10, 0.02 * weight, 0.30 * twist),
+        neck=(-0.10, 0, -0.40 * twist),
+        head=(-0.16, 0, -0.45 * twist),
+        **{
+            "arm.R": hold(at, (-0.70, 0.45, -0.60), fingers, thumb, 0.85),
+            "arm.L": hold((0.235 + 0.03 * weight, -0.235 - 0.05 * weight, 0.880 + 0.012 * bounce), (0.75, 0.35, -0.60), (-0.45, -0.80, 0.25), (-0.35, 0.10, 0.90), 0.45),
+            "foot.L": planted(1, 0.155, -0.050, 0.30, 0.05 + 0.05 * max(0, -weight)),
+            "foot.R": planted(-1, 0.160, 0.060, 0.45, 0.06 + 0.16 * max(0, weight)),
+        },
+    )
+
+
+def arcade(t):
+    """Plays at the machine: one hand on the stick, the other on the buttons."""
+    lean = keys(t, [(0.0, 0.0), (0.16, -1.0), (0.30, -0.8), (0.42, 1.0), (0.58, 0.9), (0.74, 0.0)])
+    push = keys(t, [(0.0, 0.0), (0.60, 0.0), (0.70, 1.0), (0.84, 1.0), (0.94, 0.0)])
+    tap = max(0.0, wavey(t, 17)) * (0.5 + 0.5 * wavey(t, 3))
+    stick = np.array([0.018 * np.sign(lean) * abs(lean) ** 0.5 + 0.010 * wavey(t, 5), 0.012 * wavey(t, 4), 0.0])
+    return pose(
+        hips=(0.022 * lean, 0.030 - 0.02 * push, -0.030 - 0.012 * push),
+        hips_rot=(0.12 + 0.05 * push, -0.05 * lean, 0.03 * lean),
+        spine=(0.08, -0.05 * lean, 0),
+        chest=(0.10 + 0.05 * push, -0.05 * lean, 0.03 * lean),
+        neck=(0.02, 0.03 * lean, 0),
+        head=(0.12 - 0.05 * push, -0.05 * lean, 0.03 * wavey(t, 2)),
+        shrug=np.array([0.06, 0.06]) * push,
+        **{
+            "arm.L": hold(np.array([0.140, -0.350, 0.985]) + stick, (0.75, 0.35, -0.55), (-0.20, -0.90, -0.35), (-0.80, 0.0, 0.45), 0.95),
+            "arm.R": hold((-0.130 + 0.012 * wavey(t, 6), -0.320, 0.955 - 0.010 * tap), (-0.75, 0.35, -0.55), (0.12, -0.96, -0.25), (0.90, 0.05, 0.15), 0.38 + 0.18 * tap),
+            "foot.L": planted(1, 0.110, 0.0, 0.18),
+            "foot.R": planted(-1, 0.115, 0.055, 0.28, 0.10 * max(0, lean)),
+        },
+    )
+
+
+BEAN = 0.270  # height of the hips in a bean bag
+
+
+def play(t):
+    """Deep in a bean bag with a gamepad, steering with the whole body."""
+    b = wavey(t, 2)
+    steer = keys(t, [(0.0, 0.0), (0.12, 1.0), (0.26, 0.8), (0.36, -1.0), (0.52, -0.8), (0.62, 0.0), (0.80, 0.0), (0.86, 0.6), (0.94, 0.0)])
+    tap = max(0.0, wavey(t, 19))
+    grip = np.array([0.030 * steer, -0.335, 0.560 + 0.010 * b + 0.018 * abs(steer)])
+    roll = 0.30 * steer
+    side = np.array([np.cos(roll), 0, -np.sin(roll)])
+    return pose(
+        hips=np.array([0, 0.0, BEAN - JOINT["hips"][2]]),
+        hips_rot=np.array([-0.58, 0, 0]),
+        spine=(0.12, 0.05 * steer, 0),
+        chest=(0.16 + 0.010 * b, 0.07 * steer, 0),
+        neck=(0.14, 0.03 * steer, 0),
+        head=(0.16, 0.08 * steer, 0),
+        **{
+            "arm.R": hold(grip - 0.082 * side, (-0.80, 0.20, -0.55), (0.22, -0.82, 0.52), (0.62, 0.36, 0.70), 0.90),
+            "arm.L": hold(grip + 0.082 * side, (0.80, 0.20, -0.55), (-0.22, -0.82, 0.52), (-0.62, 0.36, 0.70), 0.86 + 0.10 * tap),
+            "foot.L": {"at": np.array([0.150, -0.520, 0.0]), "yaw": 0.20, "roll": 0.0},
+            "foot.R": {"at": np.array([-0.150, -0.470, 0.0]), "yaw": -0.22, "roll": 0.0},
+            "knee.L": np.array([0.22, -0.5, 0.85]),
+            "knee.R": np.array([-0.22, -0.5, 0.85]),
+        },
+    )
+
+
+BED = 0.345  # height of the mattress
+
+
+def nap(t):
+    """Asleep on the back, the head behind and the feet ahead."""
+    b = 0.5 - 0.5 * np.cos(2 * np.pi * 2 * t)
+    return pose(
+        hips=np.array([0, 0.0, BED + 0.105 - JOINT["hips"][2]]),
+        hips_rot=np.array([-np.pi / 2, 0, 0]),
+        spine=(0.02 - 0.012 * b, 0, 0),
+        chest=(0.04 + 0.020 * b, 0, 0),
+        neck=(0.16, 0, 0.05),
+        head=(0.10, 0.05, 0.22),
+        **{
+            "arm.R": hold((-0.060, 0.115, BED + 0.262 + 0.012 * b), (-0.95, -0.10, 0.10), (0.92, 0.30, -0.10), (0.25, 0.75, 0.45), 0.40),
+            "arm.L": hold((0.265, -0.045, BED + 0.050), (0.90, 0.20, 0.10), (0.02, -1.0, -0.02), (-0.15, 0.0, 1.0), 0.50),
+            "foot.L": {"at": np.array([0.085, -0.735, BED + 0.012]), "yaw": 0.32, "roll": -1.36},
+            "foot.R": {"at": np.array([-0.085, -0.715, BED + 0.012]), "yaw": -0.36, "roll": -1.32},
+            "knee.L": np.array([0.10, 0, 1.0]),
+            "knee.R": np.array([-0.16, 0, 1.0]),
+        },
+    )
+
+
+JOG, JOG_FRAMES, FLIGHT = 1.62, 20, 0.36
+
+
+def _bound(ph, s):
+    """One foot of a jog; ph = 0 when it lands. It is on the ground for less than half of the time."""
+    ph = ph % 1.0
+    start, end = -0.200, -0.200 + JOG * FLIGHT
+    if ph < FLIGHT:
+        k = ph / FLIGHT
+        return {"at": np.array([s * 0.050, start + (end - start) * k, 0.0]), "yaw": s * 0.04, "roll": np.interp(k, [0.0, 0.18, 0.50, 1.0], [-0.12, 0.0, 0.14, 1.05])}
+    k = (ph - FLIGHT) / (1 - FLIGHT)
+    e = k * k * (3 - 2 * k)
+    return {"at": np.array([s * 0.050, end + (start - end) * e, 0.235 * np.sin(np.pi * min(1.0, k * 1.12)) ** 1.3]), "yaw": s * 0.04, "roll": np.interp(k, [0.0, 0.30, 0.62, 0.90, 1.0], [1.05, 1.25, 0.30, -0.22, -0.12])}
+
+
+def jog(t):
+    c, late = np.cos(2 * np.pi * t), np.cos(2 * np.pi * (t - 0.05))
+    bob = np.cos(4 * np.pi * (t - 0.43))
+    arms = {}
+    for tag, s, ph in (("L", 1, 0.0), ("R", -1, 0.5)):
+        swing = -np.cos(2 * np.pi * (t + ph - 0.02))
+        arms[f"arm.{tag}"] = relaxed(s, 0.02 + 0.62 * swing, 0.16, 0.42, 1.42 + 0.20 * swing, 0.02, 0.95)
+    return pose(
+        hips=(0.010 * np.sin(2 * np.pi * t), 0.0, -0.050 + 0.034 * bob),
+        hips_rot=(0.12, -0.03 * np.sin(2 * np.pi * t), -0.17 * c),
+        spine=(0.05, 0.02 * np.sin(2 * np.pi * t), 0.14 * c),
+        chest=(0.06, 0, 0.20 * late),
+        neck=(-0.08, 0, -0.08 * c),
+        head=(-0.10 + 0.02 * bob, 0, -0.10 * c),
+        shrug=np.array([0.04, 0.04]),
+        **arms,
+        **{"foot.L": _bound(t, 1), "foot.R": _bound(t + 0.5, -1)},
+    )
+
+
 # name -> (function, frames, loops)
 CLIPS = {
     "stand": (stand, 180, True),
@@ -749,6 +915,12 @@ CLIPS = {
     "fail": (fail, 110, True),
     "stretch": (stretch, 96, False),
     "relax": (relax, 200, True),
+    "discuss": (discuss, 240, True),
+    "rally": (rally, 42, True),
+    "arcade": (arcade, 150, True),
+    "play": (play, 180, True),
+    "nap": (nap, 200, True),
+    "jog": (jog, JOG_FRAMES, True),
 }
 SPEED = STRIDE * FPS / WALK_FRAMES
 
