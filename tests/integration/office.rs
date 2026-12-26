@@ -1790,7 +1790,7 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
 
     // Programs as a computer with Windows has them. Its python3 only offers to
     // install one, `wslpath` tells where Windows finds a folder, and a folder
-    // stays as long as a program has one of its files open.
+    // stays as long as a program stands in it or has one of its files open.
     let programs = instance.root.path().join("programs");
     std::fs::create_dir(&programs).unwrap();
     let program = |name: &str, line: &str| {
@@ -1804,7 +1804,8 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     program(
         "rm",
         r#"case $* in -rf*.claude/office)
-          ! ls -l /proc/[0-9]*/fd 2>/dev/null | grep -qF "$(pwd -P)/.claude/office/" || exit 1
+          ! ls -l /proc/[0-9]*/cwd /proc/[0-9]*/fd 2>/dev/null |
+            grep -qF " -> $(pwd -P)/.claude/office" || exit 1
         esac
         PATH=${PATH#*:} exec rm "$@""#,
     );
@@ -1936,6 +1937,26 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         .as_str()
         .unwrap();
     assert!(code == 0 && brief.starts_with("You are Zed"), "{brief}");
+    // Most reports go out without a shell, so Claude Code fills in the folder.
+    let shown = hook("PreToolUse")[0].clone();
+    let arguments = shown["args"].as_array().unwrap().iter().map(|argument| {
+        let place = argument.as_str().unwrap();
+        format!(
+            "'{}'",
+            place.replace("${CLAUDE_PROJECT_DIR}", &folder.to_string_lossy())
+        )
+    });
+    let shown = format!(
+        "{} {}",
+        shown["command"].as_str().unwrap(),
+        arguments.collect::<Vec<_>>().join(" ")
+    );
+    let event = json!({
+        "session_id":"s1","hook_event_name":"PreToolUse",
+        "tool_name":"Read","tool_input":{"file_path":folder.join("README.md")},
+    });
+    let (code, answer, error) = run(shown, &event.to_string()).await;
+    assert_eq!((code, answer.as_str(), error.as_str()), (0, "", ""));
     let event = json!({"session_id":"s1","hook_event_name":"Stop"}).to_string();
     let (code, answer, _) = run(told.clone(), &event).await;
     assert_eq!((code, answer.as_str()), (0, ""));
@@ -1972,6 +1993,15 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     let ended = tokio::time::timeout(Duration::from_secs(20), ended).await;
     waiter.kill().unwrap();
     assert!(ended.is_ok(), "a waiter that nobody reads waits for orders");
+
+    // Without its files a chat goes on alone. An exit with 2 would block it.
+    let office_files = folder.join(".claude/office");
+    std::fs::rename(&office_files, folder.join("elsewhere")).unwrap();
+    for command in [&told, &wait] {
+        let (code, words, error) = run(command.clone(), &event).await;
+        assert_eq!((code, words.as_str(), error.as_str()), (0, "", ""));
+    }
+    std::fs::rename(folder.join("elsewhere"), &office_files).unwrap();
 
     // With the office gone from this folder, its scripts say nothing at all.
     let connection = json!({"connectionId":connections[0]["id"]});
@@ -2015,11 +2045,7 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     let mut waiter = start_waiter(output);
     let removed = async {
         #[cfg(target_os = "linux")]
-        while !std::fs::read_dir(format!("/proc/{}/fd", waiter.id()))
-            .unwrap()
-            .flatten()
-            .any(|open| std::fs::read_link(open.path()).is_ok_and(|file| file.ends_with("wait.sh")))
-        {
+        while std::fs::read_link(format!("/proc/{}/cwd", waiter.id())).unwrap() != office_files {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let disconnected = async {

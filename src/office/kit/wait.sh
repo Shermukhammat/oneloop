@@ -3,7 +3,7 @@
 # costs no tokens. Claude Code runs it after each turn, and wakes the chat with
 # the order when it exits with 2.
 url=@WAIT_URL@
-cd "$(dirname "$0")" || exit 0
+cd "$CLAUDE_PROJECT_DIR/.claude/office" || exit 0
 session=$(grep -o '"session_id" *: *"[^"]*"' | head -n 1 | cut -d '"' -f 4)
 [ -n "$session" ] || exit 0
 body="{\"session\":\"$session\",\"waiter\":\"$(date +%s).$$\"}"

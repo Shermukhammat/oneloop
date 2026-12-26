@@ -11,9 +11,9 @@ take_out() {
 }
 take_out .claude/settings.local.json .claude/office/settings.json || exit 1
 take_out .mcp.json .claude/office/mcp.json || exit 1
-# Windows may keep the folder of an open file, and a shell keeps its script
-# open. So a shell without a script deletes this one. A chat that waits for
-# orders has one open too, until it asks again and finds no key.
+# Windows may keep a folder that a program stands in or has a file of, and a
+# shell keeps its script open. So a shell without a script deletes this one. A
+# chat that waits for orders stands there, until it asks again and has no key.
 exec sh -c '
   rm -f .claude/office/headers.*
   tries=0
