@@ -133,7 +133,11 @@ export function createPaths(plan, body = 0.20) {
     return -1;
   }
 
-  return { find };
+  return {
+    find,
+    /** Whether a person fits there. @param {number} x @param {number} z */
+    open(x, z) { const [i, j] = cellOf({ x, z }); return cost[at(i, j)] !== Infinity; },
+  };
 }
 
 /**

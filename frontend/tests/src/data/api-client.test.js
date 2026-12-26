@@ -90,6 +90,16 @@ test('auth helpers use the fixed same-origin routes and JSON contracts', async (
   assert.equal(JSON.parse(calls[2][1].body).password, 'secret');
 });
 
+test('an office logo goes to its project as the picture itself, and is removed there', async () => {
+  const calls = [], api = createApiClient({ fetchImpl: async (url, options) => { calls.push([options.method, url, options.headers['Content-Type'], options.body]); return Response.json({}); } });
+  const logo = new Blob(['picture'], { type: 'image/png' });
+  await api.uploadOfficeLogo('p/1', logo); await api.uploadOfficeLogo('p1', new Blob(['?'])); await api.removeOfficeLogo('p1');
+  assert.deepEqual(calls, [
+    ['PUT', '/api/projects/p%2F1/office/logo', 'image/png', logo], ['PUT', '/api/projects/p1/office/logo', 'application/octet-stream', new Blob(['?'])], ['DELETE', '/api/projects/p1/office/logo', undefined, undefined],
+  ]);
+  await assert.rejects(api.uploadOfficeLogo('p1', /** @type {any} */ ('logo.png')), TypeError);
+});
+
 test('every request names the person the page shows, so the server never answers for whoever signed in after them',async()=>{
   const calls=[];let person='u1';
   const api=createApiClient({getRequestContext:()=>({sessionGeneration:1,userId:person}),fetchImpl:async(_url,options)=>{calls.push(options.headers);return Response.json({});}});

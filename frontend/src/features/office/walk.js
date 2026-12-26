@@ -6,7 +6,7 @@
  * them; walls and furniture are solid, and doors open.
  */
 
-import { LoopRepeat, Quaternion, Vector3 } from '../../../vendor/three/three.module.js';
+import { LoopRepeat, Quaternion, Vector3 } from './three.js';
 import { around, ease, PACE } from './actor.js';
 import { smoothWay } from './paths.js';
 import { createPerson } from './people.js';
@@ -18,7 +18,7 @@ const FLIGHT = 1.25;
 const between = (/** @type {number} */ v, /** @type {number} */ low, /** @type {number} */ high) => Math.min(high, Math.max(low, v));
 
 /**
- * @param {{people:import('./glb.js').Model,look:import('./people.js').Look,camera:import('../../../vendor/three/three.module.js').PerspectiveCamera,onNear:(id:string|null) => void}} options
+ * @param {{people:import('./glb.js').Model,look:import('./people.js').Look,camera:import('./three.js').PerspectiveCamera,onNear:(id:string|null) => void}} options
  */
 export function createWalk({ people, look, camera, onNear }) {
   const person = createPerson(people, look), { group, mixer, actions } = person;

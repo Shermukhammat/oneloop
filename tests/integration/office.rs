@@ -144,6 +144,12 @@ impl Instance {
         body["office"].clone()
     }
 
+    /// Whether the app opens the project at its office.
+    async fn has_office(&self, who: &str) -> Value {
+        let (_, body) = self.send(who, "GET", "/api/bootstrap", None).await;
+        find(&body["projects"], "id", "p1")["hasOffice"].clone()
+    }
+
     /// An agent of the office by name.
     async fn agent(&self, name: &str) -> Value {
         find(&self.page().await["agents"], "name", name)
@@ -419,8 +425,10 @@ async fn an_office_opens_with_its_teams_and_closes_again() {
         instance.send("otto", "GET", OFFICE, None).await.0,
         StatusCode::NOT_FOUND
     );
+    assert_eq!(instance.has_office("ann").await, false);
 
     instance.ok("mia", "office.open", office(), None).await;
+    assert_eq!(instance.has_office("ann").await, true);
     let office = instance.page().await;
     assert_eq!(office["accent"], "#3f9e78");
     assert_eq!(names(&office["teams"]), ["Product", "Marketing"]);
@@ -466,6 +474,7 @@ async fn an_office_opens_with_its_teams_and_closes_again() {
     );
     instance.ok("mia", "office.close", closing, revision).await;
     assert_eq!(instance.page().await, Value::Null);
+    assert_eq!(instance.has_office("mia").await, false);
     let left: i64 = query_one(
         &instance.db,
         "SELECT COUNT(*) FROM users u WHERE u.is_agent=1 AND (u.is_active=1
@@ -499,7 +508,7 @@ async fn teams_and_agents_change_and_hand_their_work_on() {
         .collect();
     assert_eq!(handles, ["zed", "ben", "lea", "ben-2", "kim", "tom"]);
 
-    let form = json!({"agentId":ben["id"],"agent":{"name":"Ulugʻbek Karim","role":"app developer","kind":"mobile"}});
+    let form = json!({"agentId":ben["id"],"agent":{"name":"Oʻtkir Karim","role":"app developer","kind":"mobile"}});
     assert_eq!(
         instance
             .command("mia", "office.agent.update", form.clone(), Some(7))
@@ -510,8 +519,8 @@ async fn teams_and_agents_change_and_hand_their_work_on() {
     instance
         .ok("mia", "office.agent.update", form, Some(1))
         .await;
-    let changed = instance.agent("Ulugʻbek Karim").await;
-    assert_eq!(changed["handle"], "ulugbek-karim");
+    let changed = instance.agent("Oʻtkir Karim").await;
+    assert_eq!(changed["handle"], "otkir-karim");
     assert_eq!(
         changed["color"], ben["color"],
         "a form without a colour keeps it"

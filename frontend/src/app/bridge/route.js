@@ -77,7 +77,7 @@ export function installRoute(ctx, account, roadmap) {
       // An address can name a project whose tracks, epics and people aren't
       // loaded, as after a Knowledge link, Back or a pasted link. They load
       // first, while the page shows its skeleton.
-      if(['board','roadmap','settings','knowledge'].includes(current.view)&&current.projectId!==data.bootstrapProjectId&&data.projects.some((item)=>item.id===current.projectId)){
+      if(['office','board','roadmap','settings','knowledge'].includes(current.view)&&current.projectId!==data.bootstrapProjectId&&data.projects.some((item)=>item.id===current.projectId)){
         if((await loadPage())?.stale)return {stale:true};
         app.refreshAfterDialog();reuse=true;Object.assign(current,context());
       }
@@ -119,7 +119,7 @@ export function installRoute(ctx, account, roadmap) {
       else if(current.view==='profile')await loadProfileAccess({background});
       if(!stillCurrent())return {stale:true};
       const projectId=context().projectId;
-      if(!reuse&&(['roadmap','task','knowledge'].includes(current.view)||routeHash?.startsWith('#/task/'))&&data.projects.some((item)=>item.id===projectId))await reads.counts(projectId,{background});
+      if(!reuse&&(['office','roadmap','task','knowledge'].includes(current.view)||routeHash?.startsWith('#/task/'))&&data.projects.some((item)=>item.id===projectId))await reads.counts(projectId,{background});
       return {stale:!stillCurrent()};
     }catch(error){
       if(!stillCurrent())return {stale:true};

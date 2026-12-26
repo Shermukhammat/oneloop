@@ -31,7 +31,8 @@ let inboxMeta={unreadCount:null,filteredCount:null,nextCursor:null,loaded:false,
 let feedSnapshot=null;
 let mountedTaskId=null;
 const projectOf=t=>D.projects.find(p=>p.id===(t?.projectId||taskTrack(t)?.projectId));
-const members=p=>(p?.members||[]).map(m=>userById(m.userId)).filter(u=>u?.active);
+/** Who can be mentioned: agents have no Inbox. */
+const members=p=>(p?.members||[]).map(m=>userById(m.userId)).filter(u=>u?.active&&!u.agent);
 const canComment=t=>{const actor=me(),project=projectOf(t);return !!(actor?.active&&project&&(actor.admin||project.members?.some((member)=>member.userId===actor.id)));};
 // Only the currently open editors hold input state; nothing is cached for reopening.
 const context=()=>commentMode;

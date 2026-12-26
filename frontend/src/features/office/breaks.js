@@ -135,7 +135,7 @@ const TOP = 0.645, BOUNCE = 0.62;
  * The table tennis table: two players share one clock, half a stroke apart, and
  * the ball flies from paddle to paddle.
  * @param {import('./layout.js').Plan} plan
- * @param {import('../../../vendor/three/three.module.js').Object3D} ball
+ * @param {import('./three.js').Object3D} ball
  * @param {() => number} roll
  */
 export function createTable(plan, ball, roll) {

@@ -3,9 +3,9 @@
 /** The still part of an office: floors, furniture, name signs, task walls, screens and the lights. Few draw calls, so it stays light on a laptop. */
 
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh,
-  Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, Object3D, PointLight, Scene, ShaderMaterial, Shape, ShapeGeometry, PlaneGeometry, Vector3,
-} from '../../../vendor/three/three.module.js';
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh,
+  Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, PointLight, Scene, ShaderMaterial, Shape, ShapeGeometry, PlaneGeometry, Vector3,
+} from './three.js';
 import { createBaker } from './bake.js';
 import { nameSign, planks, SCREEN_GRID, SCREENS, screens, sheet, taskWall, texture, tiles, tint, weave } from './paint.js';
 import { createWalls, giveWay, place, THICK, wallFrame, wallSurface } from './walls.js';
@@ -25,6 +25,8 @@ const DESK_THINGS = Object.freeze({
 });
 
 /**
+ * @typedef {import('./three.js').Object3D} Object3D
+ * @typedef {import('./three.js').CanvasTexture} CanvasTexture
  * @typedef {{name:string,at:Matrix4,own?:string}} Piece
  * @typedef {{name:string,logo:CanvasImageSource|null,accent:string}} Brand
  * @typedef {{name:string,accent?:string}} TeamName
@@ -81,11 +83,11 @@ function cube() {
 }
 
 /**
- * @param {{renderer:import('../../../vendor/three/three.module.js').WebGLRenderer,kit:import('./glb.js').Model,plan:import('./layout.js').Plan,
+ * @param {{renderer:import('./three.js').WebGLRenderer,kit:import('./glb.js').Model,plan:import('./layout.js').Plan,
  *   owners:Owner[],brand:Brand,teams:TeamName[],labels:string[]}} options `owners` has one entry for each desk, `labels` one for each room of the plan
  */
 export function createRoom({ renderer, kit, plan, owners, brand, teams, labels }) {
-  const group = new Group(), { width, depth, height } = plan, left = -width / 2, back = -depth / 2;
+  const group = new Group(), { width, depth, height } = plan, left = -width / 2;
   /** @type {{dispose:() => void}[]} */
   const owned = [];
   const keep = (/** @type {any} */ thing) => { owned.push(thing); return thing; };

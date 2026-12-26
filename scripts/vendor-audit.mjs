@@ -28,7 +28,9 @@ for (const pkg of vendorPackages()) {
     description: 'Generated audit-only inventory; do not install or independently update', dependencies,
   };
   const lock = {name: manifest.name, version: manifest.version, lockfileVersion: 3, requires: true, packages: {'': manifest, ...packages}};
-  for (const [file, value] of [['package.json', manifest], ['package-lock.json', lock]]) {
+  // Browsers take a library's `.js` files as modules by how they are loaded; Node, which runs the tests, looks here.
+  const own = pkg.type ? {...manifest, type: pkg.type} : manifest;
+  for (const [file, value] of [['package.json', own], ['package-lock.json', lock]]) {
     const path = join(vendor, pkg.directory, file), text = JSON.stringify(value, null, 2) + '\n';
     if (!check) writeFileSync(path, text);
     else if (readFileSync(path, 'utf8') !== text) throw new Error(`Stale ${path}; run node scripts/vendor-audit.mjs`);

@@ -2,7 +2,8 @@
 
 /** Everything in the office that is drawn rather than modelled: the floor, the sky, the name sign, the task wall and the screens. */
 
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from '../../../vendor/three/three.module.js';
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from './three.js';
+import { letter, onColor } from './looks.js';
 
 export const FACE = 'Onest, "Segoe UI", system-ui, sans-serif';
 
@@ -43,8 +44,6 @@ export function tint(/** @type {string} */ hex, /** @type {number} */ light, /**
   const part = (/** @type {number} */ n) => { const k = (n + hue / 30) % 12; return Math.round((light - reach * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0'); };
   return `#${part(0)}${part(8)}${part(4)}`;
 }
-/** Light text on dark colours and dark on light ones. */
-export const onColor = (/** @type {string} */ hex) => { const [r, g, b] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1f2329' : '#ffffff'; };
 
 /** Oak boards, 2.4 m square, that repeat without a seam. */
 export function planks() {
@@ -221,7 +220,7 @@ export function mark(/** @type {CanvasRenderingContext2D} */ g, /** @type {Canva
     shade.addColorStop(0, blend(accent, '#ffffff', 0.12)); shade.addColorStop(1, blend(accent, '#000000', 0.10));
     g.fillStyle = shade; g.fillRect(x, y, size, size);
     g.fillStyle = onColor(accent); g.font = `700 ${size * 0.58}px ${FACE}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.letterSpacing = '0px';
-    g.fillText(([...name.trim()][0] ?? '').toUpperCase(), x + size / 2, y + size * 0.708);
+    g.fillText(letter(name), x + size / 2, y + size * 0.708);
   }
   g.restore();
 }

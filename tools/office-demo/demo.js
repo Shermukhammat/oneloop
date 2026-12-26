@@ -3,7 +3,8 @@
 /** The demo page: the real 3D office with simulated teams in it. */
 
 import { DOINGS, words } from './src/features/office/doing.js';
-import { createScene, initials } from './src/features/office/scene.js';
+import { initials } from './src/features/office/looks.js';
+import { createScene } from './src/features/office/scene.js';
 import { setTrustedHTML } from './src/app/trusted-types.js';
 import { createSim } from './sim.js';
 

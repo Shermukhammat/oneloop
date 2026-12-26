@@ -7,7 +7,7 @@
  * any moment; the body follows as soon as its current movement ends.
  */
 
-import { LoopOnce, LoopRepeat, Mesh, Vector3 } from '../../../vendor/three/three.module.js';
+import { LoopOnce, LoopRepeat, Mesh } from './three.js';
 import { freeTime } from './breaks.js';
 import { smoothWay } from './paths.js';
 import { createPerson } from './people.js';
@@ -50,12 +50,14 @@ const PROPS = Object.freeze({ mug: 'hand_mug', card: 'hand_card', cardUp: 'hand_
 const ONCE = new Set(['pin', 'wave', 'cheer', 'stretch']);
 /** How far a head turns to look at somebody. */
 const GLANCE = 1.05;
+/** Metres to the right of the straight way, so that two who meet pass each other. */
+const KEEP = 0.2;
 
 /** The place in front of a seat where a person stands before sitting down. */
 export const before = (/** @type {{x:number,z:number,out:number,reach:number}} */ place) => ({ x: place.x + Math.sin(place.out) * place.reach, z: place.z + Math.cos(place.out) * place.reach, turn: place.out });
 
 /**
- * @param {{people:import('./glb.js').Model,propGeometry:(name:string) => import('../../../vendor/three/three.module.js').BufferGeometry,propMaterial:any,
+ * @param {{people:import('./glb.js').Model,propGeometry:(name:string) => import('./three.js').BufferGeometry,propMaterial:any,
  *   look:import('./people.js').Look,seat:import('./layout.js').Seat,index:number,cast:import('./cast.js').Stage,seed:number}} options
  */
 export function createActor({ people, propGeometry, propMaterial, look, seat, index, cast, seed }) {
@@ -67,7 +69,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
   const blend = new Map();
   /** @type {Partial<Record<keyof typeof PROPS, Mesh>>} */
   const props = {};
-  const hand = /** @type {import('../../../vendor/three/three.module.js').Bone} */ (bones.get('handR'));
+  const hand = /** @type {import('./three.js').Bone} */ (bones.get('handR'));
   const toHand = /** @type {any} */ (people.nodes.get('handR')).matrixWorld.clone().invert();
   /** What this person claimed for a break. @type {Set<Spot & {free:() => void}>} */
   const claims = new Set();
@@ -94,7 +96,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
 
   /** Crosses over to a clip. A held clip stands still until its time is set. */
   function fade(/** @type {string} */ name, seconds = 0.3, { held = false, pace = 1 } = {}) {
-    const action = /** @type {import('../../../vendor/three/three.module.js').AnimationAction} */ (actions.get(name));
+    const action = /** @type {import('./three.js').AnimationAction} */ (actions.get(name));
     let own = blend.get(name);
     if (!own || own.weight <= 0) {
       own = { weight: blend.size ? 0 : 1, target: 1, rate: 1 };
@@ -138,6 +140,18 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
   const release = (/** @type {any} */ keep = null) => { for (const spot of claims) if (spot !== keep) { spot.free(); claims.delete(spot); } };
 
   /**
+   * How far to the right of the straight way a person walks: a little where there is room, so that two who meet
+   * pass each other, and more, or to the left, for somebody who already comes the other way.
+   * @param {ReturnType<typeof smoothWay>} way @param {number} far @param {number} now
+   */
+  function besideWay(way, far, now) {
+    if (way.total - far < 0.7) return 0;
+    const meets = cast.meets(me), wish = meets === null ? KEEP : Math.max(-0.45, Math.min(0.45, now + (meets > 0.12 ? -1 : 1) * Math.max(0, 0.6 - Math.abs(meets)) / 2));
+    const fits = (/** @type {number} */ part) => [far, far + 0.35].every(place => { const { x, z, turn } = way.at(place); return cast.paths.open(x - Math.cos(turn) * wish * part, z + Math.sin(turn) * wish * part); });
+    return wish * ([1, 0.5].find(fits) ?? 0);
+  }
+
+  /**
    * Walks somewhere and ends up facing the right way.
    * @param {Spot} spot
    * @param {{clip?:'walk'|'carry',keep?:any,seen?:number|null,hurry?:boolean}} [how] `keep` is the claimed place this leads to, `seen` stops at news
@@ -151,20 +165,29 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
       me.walking = true;
       const first = way.at(0.05).turn;
       if (Math.abs(around(first - me.turn)) > 1.0) yield* turnTo(first, 6.5);
-      let run = hurry && way.total > 3.6, far = 0, speed = 0, stuck = 0, action = fade(run ? 'jog' : clip, 0.22);
+      let run = hurry && way.total > 3.6, far = 0, speed = 0, stuck = 0, beside = 0, waited = 0, action = fade(run ? 'jog' : clip, 0.22);
       const top = run ? 2.5 : Math.min(1.42, 0.95 + way.total * 0.10);
       while (far < way.total - 0.01) {
         if (seen !== null && me.news !== seen) { on = false; break; }
-        const left = way.total - far, gap = cast.clearance(me);
-        if (run && left < 1.1) { run = false; action = fade(clip, 0.25); }
+        const left = way.total - far;
+        // somebody stands there: wait behind them, but not for ever
+        if (left < 0.9 && waited < 20 && cast.taken(me, spot)) {
+          if (me.walking) { me.walking = run = false; speed = 0; fade('stand', 0.25); }
+          waited += me.dt; yield; continue;
+        }
+        if (!me.walking || (run && left < 1.1)) { me.walking = true; run = false; action = fade(clip, 0.25); }
         // somebody stays in the way: look for another one
+        const gap = cast.clearance(me);
         stuck = gap < 0.66 ? stuck + me.dt : 0;
-        if (stuck > 0.8) { way = smoothWay(cast.paths.find(me, spot, cast.standing(me))); far = 0; stuck = -1.5; continue; }
+        if (stuck > 0.8) { way = smoothWay(cast.paths.find(me, spot, cast.standing(me))); far = beside = 0; stuck = -1.5; continue; }
         const wish = Math.min(run ? top : Math.min(top, 1.5), Math.sqrt(2 * 1.7 * Math.max(0.004, left)), Math.max(0, (gap - 0.42) * 2.4));
         speed += Math.sign(wish - speed) * Math.min(Math.abs(wish - speed), (speed > wish ? 4.5 : 2.8) * me.dt);
         far = Math.min(way.total, far + Math.max(0.05 * me.dt, speed * me.dt));
-        const at = way.at(far), ahead = way.at(far + 0.16);
-        me.x = at.x; me.z = at.z;
+        const at = way.at(far), ahead = way.at(far + 0.16), shift = besideWay(way, far, beside) - beside;
+        beside += Math.sign(shift) * Math.min(Math.abs(shift), 0.9 * me.dt);
+        // in a bend the point beside the way swings around faster than feet can follow
+        const dx = at.x - Math.cos(me.turn) * beside - me.x, dz = at.z + Math.sin(me.turn) * beside - me.z, pace = Math.min(1, (speed * 1.1 + 0.3) * me.dt / (Math.hypot(dx, dz) || 1));
+        me.x += dx * pace; me.z += dz * pace;
         const facing = far + 0.16 < way.total ? Math.atan2(ahead.x - at.x, ahead.z - at.z) : at.turn;
         me.turn += around(facing - me.turn) * Math.min(1, 9 * me.dt);
         action.timeScale = Math.max(0.35, speed / (run ? PACE.jog : PACE.walk));
@@ -326,7 +349,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     /** @param {Job} job */
     give(job) { me.jobs.push(job); me.news++; },
     setHere(/** @type {boolean} */ here) { if (here !== me.here) { me.here = here; me.news++; } },
-    head(/** @type {Vector3} */ out) { return out.set(me.x, me.height, me.z); },
+    head(/** @type {import('./three.js').Vector3} */ out) { return out.set(me.x, me.height, me.z); },
     dispose() { release(); person.dispose(); },
   });
   return actor;

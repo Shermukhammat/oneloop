@@ -96,6 +96,8 @@ function boardQuery(filters) {
   return query.size ? `?${query}` : '';
 }
 
+const officeLogo = (/** @type {string} */ projectId) => `/api/projects/${encodeURIComponent(projectId)}/office/logo`;
+
 /** @param {{fetchImpl?: typeof fetch,xhrFactory?:()=>XMLHttpRequest,onResponse?:(event:any)=>void,getRequestContext?:()=>any,requestTimeoutMs?:number,uploadTimeoutMs?:number,wallNow?:()=>number,monotonicNow?:()=>number}} [options] */
 export function createApiClient({
   fetchImpl = globalThis.fetch.bind(globalThis), xhrFactory = () => new XMLHttpRequest(), onResponse = (_event) => {},
@@ -188,6 +190,11 @@ export function createApiClient({
     const body = new FormData();
     body.set('file', file, typeof File !== 'undefined' && file instanceof File ? file.name : 'avatar');
     return send('/api/auth/avatar', { method: 'PUT', headers: { Accept: 'application/json' }, body, signal, timeoutMs: uploadTimeoutMs });
+  }
+  /** The picture on a project's office sign, sent as it is. @param {string} projectId @param {Blob} file */
+  async function uploadOfficeLogo(projectId, file, { signal } = /** @type {SignalOptions} */ ({})) {
+    if (!(file instanceof Blob)) throw new TypeError('Expected an image file');
+    return send(officeLogo(projectId), { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' }, body: file, signal, timeoutMs: uploadTimeoutMs });
   }
   /**
    * Upload an attachment with XMLHttpRequest, which reports the bytes sent.
@@ -321,6 +328,8 @@ export function createApiClient({
     attachments: (taskId,{signal,background}=/** @type {SignalOptions} */({}))=>request(`/api/tasks/${encodeURIComponent(taskId)}/attachments`,{signal,background}),
     attachment: (id,{signal,background}=/** @type {SignalOptions} */({}))=>request(`/api/attachments/${encodeURIComponent(id)}`,{signal,background}),
     uploadAvatar,
+    uploadOfficeLogo,
+    removeOfficeLogo: (projectId,{signal}=/** @type {SignalOptions} */({}))=>request(officeLogo(projectId),{method:'DELETE',signal}),
     uploadAttachment,
     removeAvatar: ({signal}=/** @type {SignalOptions} */({}))=>request('/api/auth/avatar',{method:'DELETE',signal}),
     updateAttachment: (id,input,{signal}=/** @type {SignalOptions} */({}))=>request(`/api/attachments/${encodeURIComponent(id)}`,{method:'PATCH',body:input,signal}),

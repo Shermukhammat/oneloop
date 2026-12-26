@@ -8,7 +8,7 @@
 
 import {
   AnimationClip, Bone, BufferAttribute, BufferGeometry, Matrix4, Object3D, QuaternionKeyframeTrack, VectorKeyframeTrack,
-} from '../../../vendor/three/three.module.js';
+} from './three.js';
 
 const ARRAYS = Object.freeze({ 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array });
 const SCALE = Object.freeze({ 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 });

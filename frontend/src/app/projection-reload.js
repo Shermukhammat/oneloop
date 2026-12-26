@@ -129,6 +129,8 @@ export function createProjectionReload({ data, bootstrap, reads, getApp, getBrid
         // column that was re-spaced moved cards no hint names, so the Board
         // reads its cards again.
         if(previous.view==='board')return complete(scope.hints?.every(hint=>['task','task_block','checklist'].includes(hint.entityType)&&!hint.respaced)?await reads.patchBoard(previous.projectId,previous.board,scope.hints):await reads.board(previous.projectId,previous.board,{background:!!scope.background}));
+        // Of what changed, the office itself reads all but the counts in the sidebar.
+        if(previous.view==='office')return complete(await reads.counts(previous.projectId,{background:!!scope.background}));
         if(previous.view==='roadmap'){
           // Hints of tasks and their blocks name what changed in the lanes,
           // which read those tasks again with their counts. An open epic

@@ -76,9 +76,10 @@ let memberWindow = {projectId:null, query:'', limit:100};
 export function renderSettings() {
   const p = project();
   if(memberWindow.projectId!==p.id)memberWindow={projectId:p.id,query:'',limit:100};
-  const members = (p.members || []).map((record) => ({ record, user: userById(record.userId) })).filter((x) => x.user);
+  // The office has its own page for its agents.
+  const members = (p.members || []).map((record) => ({ record, user: userById(record.userId) })).filter((x) => x.user && !x.user.agent);
   const memberIds = new Set((p.members || []).map((member) => member.userId));
-  const candidates = D.users.filter((u) => u.active && !memberIds.has(u.id));
+  const candidates = D.users.filter((u) => u.active && !u.agent && !memberIds.has(u.id));
   const {query}=memberWindow,matching=members.filter(({user})=>matchesText(query,user.name,userHandle(user)));
   return `<div class="settings settings-wide">
     <div class="section">
@@ -128,8 +129,9 @@ function usersCountLabel() {
 /** The Users page. */
 export function renderUsers() {
   const awaiting = D.adminUsers?.loading && !D.adminUsers.loaded;
-  const listed=awaiting?[]:D.adminUsers?.loaded?D.adminUsers.ids.map(userById).filter(Boolean):D.users.slice(0,state.usersLimit);
-  const hasMore=D.adminUsers?.loaded?!!D.adminUsers.nextCursor:D.users.length>state.usersLimit;
+  const known=D.users.filter((u)=>!u.agent);
+  const listed=awaiting?[]:D.adminUsers?.loaded?D.adminUsers.ids.map(userById).filter(Boolean):known.slice(0,state.usersLimit);
+  const hasMore=D.adminUsers?.loaded?!!D.adminUsers.nextCursor:known.length>state.usersLimit;
   return `<div class="settings">
     <div class="section">
       ${awaiting ? '<p class="access-note" role="status">Loading users…</p>' : D.adminUsers?.error ? `<p class="access-note" role="alert">${esc(D.adminUsers.error)} <button type="button" class="btn quiet" ${UIAction('retryUsers')}>Retry</button></p>` : ''}

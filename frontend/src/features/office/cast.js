@@ -4,10 +4,10 @@
  * The people on their stage: gives everybody a desk in their team's room, shares
  * the places for free time, lets teams visit and meet each other, and turns
  * changes on the task boards into walks to the wall. A wall shows a move at the
- * moment the card is pinned, never later than the walk takes.
+ * moment the card is pinned, and after half a minute in any case.
  */
 
-import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from '../../../vendor/three/three.module.js';
+import { Group, Mesh, MeshBasicMaterial, SphereGeometry, Vector3 } from './three.js';
 import { around, createActor } from './actor.js';
 import { createCircle, createTable, talkIn } from './breaks.js';
 import { boardSpot } from './layout.js';
@@ -19,7 +19,7 @@ import { createPaths } from './paths.js';
  * @typedef {{id:string,team:string,title:string,status:Status,agent:string|null,by:string|null}} WallTask
  * @typedef {{x:number,z:number,turn:number,walking:boolean,height:number}} Guest the person who walks through the office themselves
  * @typedef {{plan:import('./layout.js').Plan,paths:ReturnType<typeof createPaths>,claim:(kind:keyof import('./layout.js').Breaks) => any,takePad:(actor:any) => boolean,leavePad:(actor:any) => void,glow:(light:number) => void,
- *   clearance:(actor:any) => number,standing:(actor:any) => {x:number,z:number}[],circle:ReturnType<typeof createCircle>,table:ReturnType<typeof createTable>,readonly eager:boolean,readonly room:any,readonly calm:boolean}} Stage
+ *   clearance:(actor:any) => number,meets:(actor:any) => number|null,taken:(actor:any, spot:{x:number,z:number}) => boolean,standing:(actor:any) => {x:number,z:number}[],circle:ReturnType<typeof createCircle>,table:ReturnType<typeof createTable>,readonly eager:boolean,readonly room:any,readonly calm:boolean}} Stage
  */
 
 export const STATUSES = Object.freeze(/** @type {Status[]} */ (['planning', 'in_progress', 'in_review', 'done']));
@@ -40,10 +40,23 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   let onPad = null;
   /** @type {Guest | null} */
   let guest = null;
+  /** Seconds since the office opened. */
+  let clock = 0;
   const spots = Object.entries(plan.breaks).flatMap(([kind, list]) => list.map((/** @type {any} */ spot) => ({ spot, kind, taken: false })));
   const ball = new Mesh(new SphereGeometry(0.030, 12, 8), new MeshBasicMaterial({ color: '#fffbea' }));
   group.add(ball);
   const seatOf = (/** @type {Member} */ member) => { const place = plan.teams[teams.indexOf(member.team)]; return place && member.seat < place.count ? place.first + member.seat : -1; };
+
+  /** Everybody on their feet within `reach` metres of a person: how far away, how much ahead of them and how much the same way they go, both from -1 to 1. @param {any} actor @param {number} reach */
+  const beside = (actor, reach) => {
+    const x = Math.sin(actor.turn), z = Math.cos(actor.turn), found = [];
+    for (const other of guest ? [...actors.values(), guest] : actors.values()) {
+      if (other === actor || ('place' in other && other.place !== 'floor')) continue;
+      const dx = other.x - actor.x, dz = other.z - actor.z, away = Math.hypot(dx, dz);
+      if (away < reach) found.push({ other: /** @type {any} */ (other), away, ahead: (dx * x + dz * z) / (away || 1), along: Math.sin(other.turn) * x + Math.cos(other.turn) * z });
+    }
+    return found;
+  };
 
   /** @type {Stage} */
   const stage = {
@@ -60,17 +73,23 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
     glow: onGlow,
     /** Everybody else who stands somewhere for a while. */
     standing(actor) { return [...[...actors.values()].filter(other => other !== actor && other.place === 'floor' && !other.walking), ...(guest && !guest.walking ? [guest] : [])]; },
-    /** Room ahead of a walking person; the one who came later in the list gives way. */
+    /** Room ahead of a walking person. Of two who cross, the one later in the list lets the other pass; whoever walks behind somebody stays behind. */
     clearance(actor) {
       let gap = Infinity;
-      const see = (/** @type {{x:number,z:number}} */ other) => {
-        const dx = other.x - actor.x, dz = other.z - actor.z, away = Math.hypot(dx, dz);
-        if (away < 1.3 && (dx * Math.sin(actor.turn) + dz * Math.cos(actor.turn)) / away > 0.5) gap = Math.min(gap, away);
-      };
-      for (const other of actors.values()) if (other !== actor && other.place === 'floor' && !(other.walking && other.index > actor.index)) see(other);
-      if (guest) see(guest);
-      return Math.max(0.62, gap);
+      for (const { other, away, ahead, along } of beside(actor, 1.3)) {
+        if (ahead < 0.5) continue;
+        const yields = other.walking && (other.index ?? -1) < actor.index;
+        if (yields) gap = Math.min(gap, away); else if (!other.walking || along > 0.5) gap = Math.min(gap, Math.max(0.62, away));
+      }
+      return gap;
     },
+    /** How far to the right of a person the closest one passes who comes the other way, or null. */
+    meets(actor) {
+      const [one] = beside(actor, 2.6).filter(({ other, away, ahead, along }) => other.walking && along < -0.2 && ahead > (away < 0.8 ? -0.2 : 0.7)).sort((a, b) => a.away - b.away);
+      return one ? (one.other.z - actor.z) * Math.sin(actor.turn) - (one.other.x - actor.x) * Math.cos(actor.turn) : null;
+    },
+    /** Somebody stands where this person wants to stand. */
+    taken(actor, spot) { return stage.standing(actor).some(other => Math.hypot(other.x - spot.x, other.z - spot.z) < 0.42); },
   };
 
   // ---- the walls ----
@@ -79,7 +98,7 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   const shown = new Map();
   /** @type {WallTask[]} */
   let wanted = [];
-  /** @type {Map<string, {tasks:Map<string, WallTask>}>} */
+  /** Cards on their way to a wall. @type {Map<string, {tasks:Map<string, WallTask>,until:number,pin:() => void}>} */
   const trips = new Map();
   /** What every wall shows now, to draw only the ones that changed. @type {string[]} */
   const drawn = [];
@@ -106,14 +125,18 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
       for (const other of trips.values()) other.tasks.delete(task.id);
       if (trip) { trip.tasks.set(task.id, task); continue; }
       if (actor.jobs.length > 1) { shown.set(task.id, task); continue; }
-      const next = { tasks: new Map([[task.id, task]]) };
+      const next = {
+        tasks: new Map([[task.id, task]]), until: clock + 30,
+        pin() {
+          if (trips.get(key) !== next) return;
+          trips.delete(key);
+          for (const [id, moved] of next.tasks) if (wanted.some(item => item.id === id)) shown.set(id, moved);
+          draw();
+        },
+      };
       trips.set(key, next);
-      const spot = boardSpot(plan, wall, STATUSES.indexOf(task.status), STATUSES.length);
-      actor.give(actor.carry(spot, () => {
-        trips.delete(key);
-        for (const [id, moved] of next.tasks) if (wanted.some(item => item.id === id)) shown.set(id, moved);
-        draw();
-      }, task.status === 'in_review' || task.status === 'done'));
+      const carry = actor.carry(boardSpot(plan, wall, STATUSES.indexOf(task.status), STATUSES.length), next.pin, task.status === 'in_review' || task.status === 'done');
+      actor.give(function* () { if (trips.get(key) === next) yield* carry(); });
     }
     draw();
   }
@@ -171,23 +194,30 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   const circles = new Set();
   const able = (/** @type {string} */ id) => { const actor = actors.get(id); return actor && actor.here && actor.place !== 'away' && !calm ? actor : null; };
 
-  /** Stays at the desk, turns to a visitor and talks until `over`. @param {import('./actor.js').Actor} actor @param {{x:number,z:number}} visitor @param {ReturnType<typeof createCircle>} circle @param {() => boolean} over */
+  /** Stays at the desk, turns to a visitor and talks, or only listens without a `circle`, until `over`. @param {import('./actor.js').Actor} actor @param {{x:number,z:number}} visitor @param {ReturnType<typeof createCircle> | null} circle @param {() => boolean} over */
   const receive = (actor, visitor, circle, over) => function* () {
     yield* actor.toDesk(true);
     const { seat } = actor, far = around(Math.atan2(visitor.x - actor.x, visitor.z - actor.z) - seat.rest.turn), to = seat.rest.turn + (Math.abs(far) > 0.7 ? far * 0.82 : 0);
     const swing = function* (/** @type {number} */ from, /** @type {number} */ end) { if (from !== end) yield* actor.over(0.6, k => { actor.turn = from + (end - from) * k * k * (3 - 2 * k); room.turnChair(seat.chair, actor.turn); }); };
     actor.fade('seated', 0.3); yield* swing(seat.rest.turn, to);
-    yield* talkIn(circle, actor, 60, AT_TABLE, over);
+    if (circle) yield* talkIn(circle, actor, 60, AT_TABLE, over); else for (let t = 0; t < 60 && !over(); t += actor.dt) yield;
     actor.fade('seated', 0.3); yield* swing(to, seat.rest.turn);
   };
 
+  /** When two people last talked. @type {Map<string, number>} */
+  const talks = new Map();
+
   /**
-   * Somebody walks to another person's desk and they talk for a while.
+   * Somebody walks to another person's desk and they talk for a while. When the talk goes on within a few minutes,
+   * the two sit down in the meeting room.
    * @param {string} from @param {string} to @param {{seconds?:number,onStart?:() => void}} [options] `onStart` runs when both are there
    */
   function visit(from, to, { seconds = 7, onStart } = {}) {
     const a = able(from), b = able(to);
     if (!a || !b || a === b || a.jobs.length || b.jobs.length) return false;
+    const pair = [from, to].sort().join(), last = talks.get(pair);
+    talks.set(pair, clock);
+    if (last !== undefined && clock - last < 180 && meet([from, to], { seconds: seconds * 2, onStart })) return true;
     a.give(function* () {
       const circle = createCircle(roll);
       let over = false;
@@ -203,27 +233,26 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   }
 
   /**
-   * People sit down together in the meeting room.
+   * People sit down together in the meeting room. It begins when the last one sits; the others don't wait for ever.
    * @param {string[]} ids @param {{seconds?:number,onStart?:() => void}} [options]
    */
   function meet(ids, { seconds = 14, onStart } = {}) {
-    const all = ids.map(able).filter(actor => actor !== null && !actor.jobs.length).slice(0, plan.breaks.meeting.length);
-    if (all.length < 2) return false;
+    const all = [...new Set(ids)].map(able).filter(actor => actor !== null && !actor.jobs.length);
+    if (all.length < 2 || spots.filter(item => item.kind === 'meeting' && !item.taken).length < all.length) return false;
     const circle = createCircle(roll);
-    let since = 0, last = 0;
-    circles.add(circle);
+    let ends = 0, begun = false;
     for (const actor of all) {
-      if (!actor) continue;
-      actor.give(function* () {
+      actor?.give(function* () {
         const chair = stage.claim('meeting');
         if (!chair) return;
         actor.claims.add(chair);
         yield* actor.sitDown(chair);
-        yield* talkIn(circle, actor, 90, AT_TABLE, () => {
-          if (circle.size === all.length && !since) { since = actor.age; last = actor.index; onStart?.(); }
-          return since > 0 && actor.index === last ? actor.age - since > seconds : since < 0;
+        circles.add(circle); ends ||= clock + 40;
+        yield* talkIn(circle, actor, Infinity, AT_TABLE, () => {
+          if (!begun && circle.size === all.length) { begun = true; ends = clock + seconds; onStart?.(); }
+          return clock > ends;
         });
-        since = -1; circles.delete(circle);
+        if (!circle.size) circles.delete(circle);
       });
     }
     return true;
@@ -234,7 +263,7 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
     const actor = able(id), who = guest;
     if (!actor || !who || actor.jobs.length || (actor.place !== 'floor' && actor.doing !== 'idle')) return;
     const gone = () => guest !== who || Math.hypot(who.x - actor.x, who.z - actor.z) > 2.6;
-    if (actor.place === 'seat') actor.give(receive(actor, who, createCircle(roll), gone));
+    if (actor.place === 'seat') actor.give(receive(actor, who, null, gone));
     else if (actor.place === 'floor' && !actor.playing) {
       actor.give(function* () {
         actor.fade('stand', 0.25); yield* actor.turnTo(Math.atan2(who.x - actor.x, who.z - actor.z), 5);
@@ -259,6 +288,8 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   }
 
   function update(/** @type {number} */ dt) {
+    clock += dt;
+    for (const trip of trips.values()) if (clock > trip.until) trip.pin();
     stage.circle.update(dt); stage.table.update(dt); for (const circle of circles) circle.update(dt);
     const arcade = plan.breaks.arcade.map(() => false);
     let tv = false;

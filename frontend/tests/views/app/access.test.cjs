@@ -122,6 +122,24 @@ test('project Settings bound member rows, update loading state in place and sear
   assert.equal(d.querySelectorAll('.member-access-row').length, 1); assert.match(d.querySelector('.member-access-row').textContent, /Member 204/);
 });
 
+test('the office\'s dialogs need Board access', () => {
+  for (const [permissions, opens] of [[['manage_board'], true], [['manage_roadmap'], false], [[], false]]) {
+    const { A, d } = bootApp({ prepare: D => { D.session.userId = 'robin'; D.projects[0].members.find(member => member.userId === 'robin').permissions = permissions; } });
+    A.openModal('office', 'agent-new');
+    assert.equal(!!d.querySelector('.modal'), opens, permissions.join());
+  }
+});
+
+test('agents of an office are in none of the lists of people: they have the office page', () => {
+  const agents = D => { D.users.push({ id: 'a1', name: 'Mina', username: 'mina', active: true, admin: false, agent: true }, { id: 'a2', name: 'Theo', username: 'theo', active: true, admin: false, agent: true }); D.projects[0].members.push({ userId: 'a1', permissions: ['manage_board'] }); };
+  const settings = bootApp({ route: 'settings', prepare: agents });
+  assert.equal(settings.d.querySelector('.member-access-list').textContent.includes('Mina'), false);
+  assert.equal(settings.d.querySelector('#main').textContent.includes('Theo'), false, 'nor can one be added as a member');
+  const users = bootApp({ route: 'users', prepare: agents });
+  assert.equal(/Mina|Theo/.test(users.d.querySelector('#main').textContent), false);
+  assert.ok(users.d.querySelector('#main').textContent.includes('Robin Vale'));
+});
+
 test('lists of people find a name without its accents, by its words in any order', () => {
   const people = [['sm', 'Sofía Marín'], ['sl', 'Sofía Lund'], ['sb', 'Sofía Berg']].map(([id, name]) => ({ id, username: id, name, active: true, admin: false }));
   const boot = route => bootApp({ route, media: () => true, actions: true, prepare: D => {

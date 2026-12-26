@@ -2,9 +2,9 @@
 
 /** Looking at the office from outside: all the way around it, closer, along it, or at one room. */
 
-import { Vector3 } from '../../../vendor/three/three.module.js';
+import { Vector3 } from './three.js';
 
-/** Where the page opens: from the front right, a little from above. */
+/** Where the page opens: from the front right, a little from above. @type {Readonly<{turn:number,rise:number,zoom:number,x:number,z:number}>} */
 const START = Object.freeze({ turn: 0.62, rise: 0.60, zoom: 1, x: 0, z: 0 });
 const FOV = 24, FARTHEST = 0.75, CLOSEST = 7;
 /** The part of the free page that the office fills. */
@@ -14,7 +14,7 @@ const between = (/** @type {number} */ v, /** @type {number} */ low, /** @type {
 /** @typedef {{top:number,right:number,bottom:number,left:number}} Padding pixels at the edges that other things cover */
 /** @typedef {{x0:number,z0:number,x1:number,z1:number}} Rect */
 
-/** @param {import('../../../vendor/three/three.module.js').PerspectiveCamera} camera */
+/** @param {import('./three.js').PerspectiveCamera} camera */
 export function createView(camera) {
   const eye = { ...START }, goal = { ...START };
   let width = 1, height = 1, size = { width: 10, depth: 8, height: 2.7 }, base = 30;

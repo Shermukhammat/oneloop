@@ -4,7 +4,15 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     // The web client that `FrontendAssets` embeds. rust-embed can't tell Cargo
     // about files added later, and a release build must embed them too.
-    for root in ["index.html", "src", "views", "styles", "icons", "vendor"] {
+    for root in [
+        "index.html",
+        "src",
+        "views",
+        "styles",
+        "icons",
+        "models",
+        "vendor",
+    ] {
         println!("cargo:rerun-if-changed=frontend/{root}");
     }
     println!("cargo:rerun-if-env-changed=SOURCE_REVISION");

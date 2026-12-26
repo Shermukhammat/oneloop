@@ -403,10 +403,10 @@ test('a tab whose stream a newer tab took reconnects only when it is used or sho
 
 test('hints of what only its own page shows skip the other views but refresh the visible Inbox across project context',async()=>{
   useMockedClock();
-  for(const view of ['board','roadmap','profile','users','settings','storage','inbox']){
+  for(const view of ['office','board','roadmap','profile','users','settings','storage','inbox']){
     const reloads=[];let inboxReads=0;
     const t=fixture({app:{context:()=>({view,projectId:'other'})},transport:{reload:async scope=>{reloads.push(scope);return {}; }},api:{inbox:async()=>{inboxReads++;return {items:[],nextCursor:null};}}});
-    for(const entityType of ['comment','attachment','knowledge_source','task_event'])t.events.listeners.hint({data:JSON.stringify({kind:'activity.changed',entityType,projectId:'p1'})});
+    for(const entityType of ['comment','attachment','knowledge_source','office','task_event'])t.events.listeners.hint({data:JSON.stringify({kind:'activity.changed',entityType,projectId:'p1'})});
     await delay(80);assert.equal(reloads.length,0,view);assert.equal(inboxReads,view==='inbox'?1:0,view);t.controller.dispose();
   }
 });

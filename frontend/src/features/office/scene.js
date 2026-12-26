@@ -2,10 +2,11 @@
 
 /** The live 3D office: one canvas, a camera to look around with and a way to walk inside. It shows the state it is given and never asks the server for anything. */
 
-import { Matrix4, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from '../../../vendor/three/three.module.js';
+import { Matrix4, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from './three.js';
 import { createCast, STATUSES } from './cast.js';
 import { loadModel } from './glb.js';
 import { planOffice, roomAt } from './layout.js';
+import { initials } from './looks.js';
 import { FACE } from './paint.js';
 import { createRoom, gather } from './room.js';
 import { createTags } from './tags.js';
@@ -235,6 +236,8 @@ export async function createScene(container, { models, theme, calm = false, stil
 
   let padding = { top: 0, right: 0, bottom: 0, left: 0 };
   function resize() {
+    // a page that is put away for a while has no size, and comes back with the one it had
+    if (width > 1 && !container.clientWidth) return;
     width = Math.max(1, container.clientWidth); height = Math.max(1, container.clientHeight);
     renderer.setPixelRatio(ratio); renderer.setSize(width, height); view.setPage(width, height, padding);
     if (cast) { step(0, true); renderer.shadowMap.needsUpdate = true; draw(1); }
@@ -260,6 +263,8 @@ export async function createScene(container, { models, theme, calm = false, stil
     /** Turns to whoever walks here, when they are free to. @param {string} id */
     attend(id) { cast?.attend(id); },
     say: tags.say, pick: tags.pick,
+    /** Draws at once, so a page that moved the canvas shows no empty frame. */
+    redraw() { if (cast) draw(); },
     /** @param {number} factor */
     zoom(factor) { (walk.on ? walk : view).zoom(factor); wake(); },
     reset() { view.reset(); wake(); },
@@ -275,10 +280,4 @@ export async function createScene(container, { models, theme, calm = false, stil
     advance(seconds, pace = 1) { for (let t = 0; t < seconds - 1e-6; t += FRAME) step(FRAME); step(0, true); renderer.shadowMap.needsUpdate = true; draw(pace); },
     dispose() { sleep(); listeners.abort(); watcher.disconnect(); seen.disconnect(); tags.dispose(); cast?.dispose(); room?.dispose(); walk.dispose(); for (const geometry of held.values()) geometry.dispose(); propMaterial.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
-}
-
-/** @param {string} name */
-export function initials(name) {
-  const words = name.trim().split(/\s+/);
-  return ([...(words[0] ?? '')][0] ?? '').toUpperCase() + (words.length > 1 ? ([...words[words.length - 1]][0] ?? '').toUpperCase() : '');
 }

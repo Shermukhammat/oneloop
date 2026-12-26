@@ -6,7 +6,7 @@ import { dateHtml, dateValue, field, selectHtml } from './controls.js';
 import { UIAction, esc, iso, today } from './format.js';
 import { descriptionEditorHtml, taskModalHtml, trackOptions } from './forms.js';
 import {
-  D, activeAdmins, epicById, knowledge, state, taskById, trackById, userById, userHandle,
+  D, activeAdmins, epicById, knowledge, office, state, taskById, trackById, userById, userHandle,
 } from './model.js';
 import { poolViewHtml } from './pool.js';
 
@@ -86,11 +86,13 @@ export function renderModal() {
     body = poolViewHtml();
   } else if (m.type === 'knowledge') {
     body = knowledge.modalHtml();
+  } else if (m.type === 'office') {
+    body = office.modalHtml(m.id);
   } else if (m.type === 'confirm') {
     body = `<h2>${esc(m.title)}</h2><div class="sub">${esc(m.text)}</div>
     <div class="modal-actions"><button class="btn quiet" ${UIAction('closeOverlays')}>Cancel</button></div>`;
   }
   body = body.replace('<h2', '<h2 id="modal-title"');
   // The dialog's wrapper covers the backdrop, so a click beside the dialog does nothing.
-  return `<div class="scrim"></div><div class="modal-wrap"><div class="modal${m.type === 'pool' ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${body}</div></div>`;
+  return `<div class="scrim"></div><div class="modal-wrap"><div class="modal${m.type === 'pool' || m.type === 'office' && office.isWide(m.id) ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title">${body}</div></div>`;
 }

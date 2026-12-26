@@ -203,6 +203,12 @@ test('a mention finds a person by their name with or without its accents and apo
  }
 });
 
+test('an agent has no Inbox, so nobody can mention one', () => {
+  const t = boot(D => { D.users.push({ id: 'rob-agent', name: 'Robot', username: 'robot', active: true, admin: false, agent: true }); D.projects[0].members.push({ userId: 'rob-agent', permissions: [] }); });
+  typeComment(t, '@Rob');
+  assert.deepEqual([...t.d.querySelectorAll('[data-mention-index]')].map(option => /Robin|Robot/.exec(option.textContent)?.[0]), ['Robin']);
+});
+
 test('Clean up now asks the server, and Storage is for instance administrators only', async () => {
  const usage={budgetBytes:100,highWatermarkBytes:80,lowWatermarkBytes:70,usedBytes:90,permanentBytes:0,temporaryBytes:90,cleanedRecords:0,reservedBytes:0,projects:[],recentCleanup:[]};
  const s=bootApp({route:'storage',api:{storageUsage:async()=>usage,cleanupStorage:async()=>({temporaryFilesCleaned:1,bytesReclaimed:90})}});await settle();

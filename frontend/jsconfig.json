@@ -10,5 +10,6 @@
     "strict": false,
     "useUnknownInCatchVariables": false
   },
-  "include": ["src/**/*.js"]
+  "include": ["src/**/*.js"],
+  "exclude": ["src/features/office/three.js"]
 }

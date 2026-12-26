@@ -3,20 +3,16 @@
 /** Dresses the office people: picks the parts of a look, paints them and joins them into one skinned mesh. */
 
 import {
-  AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, Matrix3, Matrix4, MeshLambertMaterial, Object3D, Skeleton, SkinnedMesh, Sphere, Vector3,
-} from '../../../vendor/three/three.module.js';
+  AnimationMixer, BufferAttribute, BufferGeometry, Color, Group, Matrix3, Matrix4, MeshLambertMaterial, Object3D, Skeleton, SkinnedMesh, Sphere, Vector3,
+} from './three.js';
+import { HAIR_COLORS, SKINS } from './looks.js';
+
+/** @typedef {import('./three.js').Bone} Bone */
 
 /** Region numbers that tools/office3d/people.py writes into the green channel. */
 const REGIONS = Object.freeze(['skin', 'hair', 'top', 'trim', 'legs', 'shoe', 'sole', 'ink', 'white', 'lips', 'gear', 'frame']);
 
-export const SKINS = Object.freeze(['#f3cfb3', '#eabd98', '#dba67c', '#c68c5f', '#a06b45', '#74492f']);
-export const HAIR_COLORS = Object.freeze(['#211a18', '#3a261d', '#5d3c28', '#8a5a33', '#c89a5b', '#8f8b88']);
-export const HAIRS = Object.freeze(['short', 'side', 'crop', 'curly', 'bob', 'long', 'bun', 'pony', 'scarf', 'doppi', 'none']);
-export const TOPS = Object.freeze(['tee', 'hoodie', 'shirt', 'blazer']);
-
-/**
- * @typedef {{skin?:string,hair?:string,hairColor?:string,top?:string,topColor?:string,trimColor?:string,legsColor?:string,shoeColor?:string,gearColor?:string,beard?:boolean,glasses?:boolean,headphones?:boolean}} Look
- */
+/** @typedef {import('./looks.js').Look} Look */
 
 const BASE = ['face', 'legs', 'shoes', 'soles', 'eyes', 'glints', 'brows', 'smile'];
 const TOP_PARTS = Object.freeze({ tee: ['arms', 'tee', 'tee_trim'], hoodie: ['hands', 'hoodie', 'hoodie_trim'], shirt: ['hands', 'shirt', 'shirt_trim'], blazer: ['hands', 'blazer', 'blazer_trim', 'lapels'] });

@@ -23,12 +23,12 @@ test('a Board address carries only the filters that are on, in a fixed order, an
 test('each page reads its project, task or nothing from the address, and an address it can\'t read is not found', () => {
   const page = (hash) => { const { page: name, project, taskId } = readAddress(hash); return [name, project, taskId]; };
   assert.deepEqual([
-    '#/roadmap/WEB', '#/settings/p%2F1', '#/knowledge/WEB/blob/guides/a.md?section=x', '#/inbox',
+    '#/roadmap/WEB', '#/settings/p%2F1', '#/knowledge/WEB/blob/guides/a.md?section=x', '#/inbox', '#/office/WEB', '#/office',
     '#/task/WEB-001', '#/task/web-001', '#/task/WEB-001?utm_source=mail', `#/task/${UUID}`,
     '', '#/', '#/board', '#/knowledge',
     '#/board/WEB/extra', '#/board/%E0%A4%A', '#/task/%E0%A4%A', '#/missing', '#/inbox/x', '#//task/WEB-001', '#/task/WEB-001/', '#/task/a%5Cb', '#/task/',
   ].map(page), [
-    ['roadmap', 'WEB', null], ['settings', 'p/1', null], ['knowledge', 'WEB', null], ['inbox', null, null],
+    ['roadmap', 'WEB', null], ['settings', 'p/1', null], ['knowledge', 'WEB', null], ['inbox', null, null], ['office', 'WEB', null], ['office', null, null],
     ['task', null, 'WEB-001'], ['task', null, 'WEB-001'], ['task', null, 'WEB-001'], ['task', null, UUID],
     ['roadmap', null, null], ['roadmap', null, null], ['board', null, null], ['knowledge', null, null],
     ...Array(9).fill(['notfound', null, null]),

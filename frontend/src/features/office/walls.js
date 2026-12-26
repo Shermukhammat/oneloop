@@ -8,7 +8,7 @@
 
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Path, Plane, PlaneGeometry, Quaternion, Shape, ShapeGeometry, Vector3,
-} from '../../../vendor/three/three.module.js';
+} from './three.js';
 import { DOOR, WINDOW } from './layout.js';
 import { glassSheen, panels, signs, sky, texture, tint } from './paint.js';
 
@@ -208,7 +208,7 @@ export function createWalls({ kit, plan, accent, gather, keep, labels }) {
   const eye = new Vector3();
   return {
     group, outer, cut,
-    /** Puts something on a wall, so it sinks with it. @param {Side} side @param {import('../../../vendor/three/three.module.js').Object3D} thing at the wall's own metres */
+    /** Puts something on a wall, so it sinks with it. @param {Side} side @param {import('./three.js').Object3D} thing at the wall's own metres */
     hang(side, thing) { outer.find(wall => wall.side === side)?.group.add(thing); },
     /** @param {'day'|'night'} time */
     setTime(time) { for (const wall of outer) /** @type {any} */ (wall.face.material).emissiveIntensity = GLOW[time]; view.map = skies[time]; view.color.setScalar(time === 'day' ? 1 : 0.95); glassy.color = new Color(time === 'day' ? '#ffffff' : '#7f8fb5'); glassy.opacity = time === 'day' ? 1 : 0.7; ceiling.material.map = lights[time]; },

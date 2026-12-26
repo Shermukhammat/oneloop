@@ -39,6 +39,8 @@ pub struct ProjectView {
     pub revision: i64,
     pub manage_roadmap: bool,
     pub manage_board: bool,
+    /// Whether the project has an office, a team of agents.
+    pub has_office: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

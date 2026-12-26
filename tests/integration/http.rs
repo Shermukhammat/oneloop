@@ -1121,6 +1121,34 @@ async fn assets_are_gzipped_only_for_clients_that_accept_gzip() {
     assert!(response.headers().get("content-encoding").is_none());
 }
 
+/// The office's 3D models are data, not pictures: they shrink by half and are read by `fetch`.
+#[tokio::test]
+async fn office_models_are_served_gzipped_and_their_type_declarations_are_not_embedded() {
+    let (_directory, app, _) = fixture().await;
+    let fetch = |path: &str| {
+        app.clone().oneshot(
+            Request::builder()
+                .uri(path)
+                .header("accept-encoding", "gzip")
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    for name in ["people", "office"] {
+        let response = fetch(&format!("/models/{name}.glb")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["content-type"], "model/gltf-binary");
+        assert_eq!(response.headers()["content-encoding"], "gzip");
+        let body = body_bytes(response).await;
+        let mut decoded = Vec::new();
+        std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&body[..]), &mut decoded)
+            .unwrap();
+        assert_eq!(&decoded[..4], b"glTF");
+    }
+    let response = fetch("/src/features/office/three.d.ts").await.unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
 #[tokio::test]
 async fn misspelled_query_and_attachment_fields_are_actionable_validation_errors() {
     let (_root, app, token) = fixture().await;

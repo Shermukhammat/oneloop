@@ -470,11 +470,13 @@ fn readable_projects(
     actor: &Actor,
 ) -> AppResult<Vec<ProjectView>> {
     let sql = if actor.is_admin {
-        "SELECT p.id,p.name,p.task_prefix,p.revision,1,1 FROM projects p WHERE p.deleted_at IS \
-                     NULL ORDER BY lower(p.name),p.id"
+        "SELECT p.id,p.name,p.task_prefix,p.revision,1,1,\
+                     EXISTS(SELECT 1 FROM offices o WHERE o.project_id=p.id) FROM projects p \
+                     WHERE p.deleted_at IS NULL ORDER BY lower(p.name),p.id"
     } else {
-        "SELECT p.id,p.name,p.task_prefix,p.revision,m.manage_roadmap,m.manage_board FROM \
-                     projects p JOIN project_memberships m ON m.project_id=p.id WHERE p.deleted_at IS NULL AND \
+        "SELECT p.id,p.name,p.task_prefix,p.revision,m.manage_roadmap,m.manage_board,\
+                     EXISTS(SELECT 1 FROM offices o WHERE o.project_id=p.id) FROM projects p \
+                     JOIN project_memberships m ON m.project_id=p.id WHERE p.deleted_at IS NULL AND \
                      m.user_id=?1 ORDER BY lower(p.name),p.id"
     };
     let mut statement = connection.prepare_cached(sql)?;
@@ -523,6 +525,7 @@ fn project_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ProjectView> {
         revision: row.get(3)?,
         manage_roadmap: row.get(4)?,
         manage_board: row.get(5)?,
+        has_office: row.get(6)?,
     })
 }
 

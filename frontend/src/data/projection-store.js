@@ -31,7 +31,7 @@ function replace(array, next) {
 export function mapUser(user) {
   return {
     id: user.id, username: user.username, name: user.name ?? user.displayName ?? user.username,
-    admin: !!(user.isAdmin ?? user.admin), active: user.isActive !== false && user.active !== false,
+    admin: !!(user.isAdmin ?? user.admin), agent: !!(user.isAgent ?? user.agent), active: user.isActive !== false && user.active !== false,
     mustChange: !!user.mustChangePassword, avatar: user.avatarUrl ?? user.avatar ?? null, revision: user.revision,
   };
 }
@@ -56,7 +56,7 @@ const millisecondsOrNull = (value) => secondsToMilliseconds(value) ?? null;
  * @type {Record<string,[string,string?,((value:any)=>any)?][]>}
  */
 const FIELDS = {
-  project: [['name'], ['taskPrefix', 'key'], ['taskPrefix'], ['earlierPrefixes', 'earlierPrefixes', (prefixes) => [...(prefixes ?? [])]]],
+  project: [['name'], ['taskPrefix', 'key'], ['taskPrefix'], ['earlierPrefixes', 'earlierPrefixes', (prefixes) => [...(prefixes ?? [])]], ['hasOffice']],
   track: [['projectId'], ['name'], ['position', 'order']],
   epic: [
     ['projectId'], ['trackId'], ['title'], ['description', 'desc', text], ['startDate', 'start'], ['endDate', 'end', orNull], ['state'], ['position', 'order'],

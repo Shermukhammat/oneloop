@@ -167,6 +167,9 @@ function knowledgeStub() {
   return { route: (_route, projectId) => shown = projectId, address: () => `#/knowledge/${shown}/tree`, render: () => '', topbar: () => '<h1>Knowledge base</h1>', beforeRender() {}, mount() {}, settingsHtml: () => '', modalHtml: () => '', clear() {} };
 }
 
+/** The Office, which view tests leave out: an empty page and dialogs with nothing in them. */
+const officeStub = () => ({ render: () => '', topbar: () => '<h1>Office</h1>', beforeRender() {}, mount() {}, walking: () => false, modalHtml: () => '', isWide: () => false, mountDialog() {} });
+
 /** A stand-in for the browser's EventSource that the test drives with `emit`. */
 function fakeEventSource(url) {
   const listeners = new Map();
@@ -239,6 +242,7 @@ function wire(dom, { api: answers = {}, reads: readAnswers = {}, reloadBootstrap
   w.Recovery = createRecoveryController({ data, api, gateway, getApp: () => w.App, getAuth: () => auth, reload: reloadBootstrap, windowObject: w, documentObject: w.document, setTimer: w.setTimeout.bind(w), clearTimer: w.clearTimeout.bind(w) });
   w.OneloopCollaboration = installCollaborationController({ transport: runtime, recovery: w.Recovery, visibility: w.document, eventSourceFactory: url => { const source = fakeEventSource(url); events.push(source); return source; } });
   w.OneloopKnowledge = knowledgeStub();
+  w.OneloopOffice = officeStub();
   return {
     calls, commands, events, api, reads, gateway, runtime,
     /** Answer every waiting call of the API's `method` with `value`. */

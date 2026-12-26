@@ -9,7 +9,7 @@
 import {
   BufferGeometry, Color, Float32BufferAttribute, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, OrthographicCamera, RedFormat, Scene, ShaderMaterial,
   Vector2, Vector3, WebGLRenderTarget,
-} from '../../../vendor/three/three.module.js';
+} from './three.js';
 
 /** How far a point looks for things, and the tallest thing it knows, in metres. */
 const REACH = 1.25, TALLEST = 3.2;
@@ -62,7 +62,7 @@ const soften = () => new ShaderMaterial({
  *   `corner` is where the texture's 0, 0 goes; `right` and `up` are unit vectors in the surface.
  */
 
-/** @param {import('../../../vendor/three/three.module.js').WebGLRenderer} renderer */
+/** @param {import('./three.js').WebGLRenderer} renderer */
 export function createBaker(renderer) {
   const measure = distance(), looking = look(), softening = soften();
   const sheet = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), looking);
