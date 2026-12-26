@@ -234,6 +234,13 @@ impl OfficeService {
         Ok(key)
     }
 
+    pub(crate) async fn require_folder(&self, key: &str) -> AppResult<()> {
+        let key_hash = token_hash(key);
+        self.db
+            .run(move |connection| Link::find(connection, &key_hash).map(|_| ()))
+            .await
+    }
+
     /// The setup script's last step names the folder it set up.
     pub(crate) async fn connected(&self, key: &str, name: &str) -> AppResult<()> {
         let key_hash = token_hash(key);

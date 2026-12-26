@@ -99,7 +99,7 @@ pub fn application(state: AppState) -> Application {
         .merge(account)
         .merge(work)
         .merge(previews)
-        .merge(http::office::folder_router())
+        .merge(http::office::folder_router(&state))
         .merge(mcp::router(state.clone()))
         .fallback(http::assets::serve)
         .layer(DefaultBodyLimit::max(256 * 1024))

@@ -521,6 +521,16 @@ async fn teams_and_agents_change_and_hand_their_work_on() {
         .await;
     let changed = instance.agent("Oʻtkir Karim").await;
     assert_eq!(changed["handle"], "otkir-karim");
+    let lea = instance.agent("Lea").await;
+    let form = json!({"agentId":lea["id"],"agent":{"name":"Léa","role":"server developer","kind":"backend"}});
+    instance
+        .ok("mia", "office.agent.update", form, Some(1))
+        .await;
+    assert_eq!(
+        instance.agent("Léa").await["handle"],
+        "lea",
+        "her own handle is free for her"
+    );
     assert_eq!(
         changed["color"], ben["color"],
         "a form without a colour keeps it"
@@ -948,6 +958,124 @@ async fn a_plain_chat_shows_its_work_and_leaves_the_board_alone() {
         StatusCode::GONE,
         "it gets no orders"
     );
+}
+
+#[tokio::test]
+async fn a_step_that_is_told_after_the_end_starts_nothing_again() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    let run = || {
+        query_one::<(Option<String>, Option<i64>)>(
+            &instance.db,
+            "SELECT outcome,ended_at FROM office_runs",
+            [],
+        )
+    };
+    chat.prompt("/office Go").await;
+    chat.starts("toolu_1", json!({"prompt":"#1"})).await;
+    chat.started("toolu_1", "worker-1").await;
+    chat.reports("worker-1", "#1: done.").await;
+    chat.uses(Some("worker-1"), "Read", json!({})).await;
+    assert_eq!(instance.task(1).await.1, "in_review");
+    assert_eq!(run().await.0.as_deref(), Some("done"));
+
+    // Some time after its report, a step means that the agent goes on.
+    instance
+        .db
+        .run(|connection| {
+            connection.execute("UPDATE office_runs SET ended_at=ended_at-60", [])?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    chat.uses(Some("worker-1"), "Read", json!({})).await;
+    assert_eq!(instance.task(1).await.1, "in_progress");
+    assert_eq!(run().await, (None, None));
+    chat.reports("worker-1", "#1: done again.").await;
+
+    // The chat is free after its turn, whatever comes in late.
+    chat.stops("Done.", &[]).await;
+    chat.uses(None, "Bash", json!({"command":"cargo build"}))
+        .await;
+    let order = json!({"projectId":"p1","text":"Next"});
+    instance.ok("mia", "office.order", order, None).await;
+    assert_eq!(chat.waits("1.1").await.1, "Office order from Mia: Next");
+
+    // And a chat that was closed in the middle of a step stays closed.
+    chat.hook("SessionEnd", json!({"reason":"other"})).await;
+    let failure =
+        json!({"tool_name":"Bash","tool_input":{"command":"cargo build"},"is_interrupt":true});
+    chat.hook("PostToolUseFailure", failure).await;
+    assert_eq!(instance.team("Product").await["chat"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_turn_that_someone_stops_frees_the_chat_for_an_order() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    chat.prompt("/office Go").await;
+    let order = json!({"projectId":"p1","text":"Next"});
+    instance.ok("mia", "office.order", order, None).await;
+    let stop = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        chat.hook("Interrupt", json!({"source":"user"})).await;
+    };
+    let ((status, words), ()) = tokio::join!(chat.waits("1.1"), stop);
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(words, "Office order from Mia: Next");
+}
+
+#[tokio::test]
+async fn a_chat_that_was_cut_down_hears_again_who_leads_whom() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    let compact = || chat.hook("SessionStart", json!({"source":"compact"}));
+    chat.prompt("Hello").await;
+    assert_eq!(compact().await, Value::Null, "a plain chat leads nobody");
+    chat.prompt("/office Marketing: write a post").await;
+    let answer = &compact().await["hookSpecificOutput"];
+    assert_eq!(answer["hookEventName"], "SessionStart");
+    let brief = answer["additionalContext"].as_str().unwrap();
+    assert!(
+        brief.starts_with("You are Kim, marketing lead, lead of team Marketing"),
+        "{brief}"
+    );
+}
+
+#[tokio::test]
+async fn long_orders_come_one_turn_after_another() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    for letter in ["a", "b", "c"] {
+        let order = json!({"projectId":"p1","text":letter.repeat(4_000)});
+        instance.ok("mia", "office.order", order, None).await;
+    }
+    // Claude Code takes 10,000 characters from a hook.
+    let brief = chat.prompt("/office").await;
+    assert!(brief.ends_with("bbb") && brief.chars().count() < 10_000);
+    chat.stops("Done.", &[]).await;
+    let (_, words) = chat.waits("1.1").await;
+    assert!(words.ends_with("ccc") && !words.contains("bbb"));
 }
 
 #[tokio::test]

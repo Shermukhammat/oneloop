@@ -13,6 +13,7 @@ use super::{
     model::{Agent, clean, shorten},
     orders, runs,
     runs::Task,
+    team,
 };
 use crate::{
     AppError, AppResult,
@@ -286,10 +287,7 @@ fn agent_named(connection: &Connection, link: &Link, name: &str) -> AppResult<Ag
 }
 
 fn team_named(connection: &Connection, link: &Link, name: &str) -> AppResult<String> {
-    let teams = connection
-        .prepare_cached("SELECT id,name FROM office_teams WHERE project_id=?1 ORDER BY position")?
-        .query_map([&link.project_id], |row| Ok((row.get(0)?, row.get(1)?)))?
-        .collect::<Result<Vec<(String, String)>, _>>()?;
+    let teams = team::names(connection, &link.project_id)?;
     let wanted = fold(name.trim());
     match teams.iter().find(|(_, name)| fold(name) == wanted) {
         Some((id, _)) => Ok(id.clone()),

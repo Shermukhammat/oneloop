@@ -6,8 +6,9 @@ use std::convert::Infallible;
 use axum::{
     Extension, Json, Router,
     body::{Body, Bytes},
-    extract::{DefaultBodyLimit, Path, State},
+    extract::{DefaultBodyLimit, Path, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
+    middleware::{self, Next},
     response::{
         IntoResponse, Response,
         sse::{Event, KeepAlive, Sse},
@@ -50,14 +51,16 @@ pub(crate) fn router() -> Router<AppState> {
         )
 }
 
-pub(crate) fn folder_router() -> Router<AppState> {
+pub(crate) fn folder_router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/api/office/setup/{code}", get(setup_script).post(set_up))
         .route("/api/office/connected", post(connected))
         .route("/api/office/wait", post(wait))
         .route(
             "/api/office/hooks",
-            post(hook).layer(DefaultBodyLimit::max(REPORT_LIMIT)),
+            post(hook).layer(DefaultBodyLimit::max(REPORT_LIMIT)).layer(
+                middleware::from_fn_with_state(state.clone(), require_folder),
+            ),
         )
 }
 
@@ -174,6 +177,16 @@ async fn set_up(
 
 fn key(headers: &HeaderMap) -> AppResult<&str> {
     bearer(headers).ok_or(AppError::Unauthorized)
+}
+
+/// Lets only a connected folder send a report, before any of it is read.
+async fn require_folder(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> AppResult<Response> {
+    state.office.require_folder(key(request.headers())?).await?;
+    Ok(next.run(request).await)
 }
 
 async fn connected(

@@ -20,12 +20,13 @@ while kill -0 "$PPID" 2>/dev/null; do
       exit 2
       ;;
     204) pause=5 ;;
-    4*) exit 0 ;;
-    *)
+    000 | 408 | 429 | 5*)
       # The office is down: ask again, less and less often.
       sleep "$pause"
       [ "$pause" -ge 60 ] || pause=$((pause * 2))
       ;;
+    # This chat gets no orders any more.
+    *) exit 0 ;;
   esac
 done
 exit 0

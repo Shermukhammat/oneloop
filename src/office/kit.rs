@@ -78,22 +78,25 @@ fn settings() -> Value {
         json!({"asyncRewake": true, "timeout": WAITER_SECONDS}),
     );
     let told = json!([{"hooks": [tell]}]);
+    let told_after = |matcher: &str| json!([{"matcher": matcher, "hooks": [tell]}]);
     let shown = json!([{"hooks": [show]}]);
     json!({
         "permissions": {"allow": ["mcp__office"]},
         "enabledMcpjsonServers": ["office"],
         "hooks": {
+            "SessionStart": told_after("compact"),
             "UserPromptSubmit": told,
             "PreToolUse": [
                 {"matcher": format!("^{ANSWERED_TOOLS}"), "hooks": [tell]},
                 {"matcher": format!("^(?!{ANSWERED_TOOLS})"), "hooks": [show]},
             ],
-            "PostToolUse": [{"matcher": "Agent|Task", "hooks": [tell]}],
+            "PostToolUse": told_after("Agent|Task"),
             "PostToolUseFailure": shown,
             "PermissionRequest": shown,
             "SubagentStop": told,
             "Stop": [{"hooks": [tell, wait]}],
             "StopFailure": told,
+            "Interrupt": told,
             "SessionEnd": told,
         },
     })

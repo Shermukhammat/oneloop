@@ -466,6 +466,14 @@ fn insert_team(
     Ok(id)
 }
 
+/// The teams of an office in their order, by ID and name.
+pub(super) fn names(connection: &Connection, project_id: &str) -> AppResult<Vec<(String, String)>> {
+    Ok(connection
+        .prepare_cached("SELECT id,name FROM office_teams WHERE project_id=?1 ORDER BY position")?
+        .query_map([project_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?)
+}
+
 struct TeamRow {
     project_id: String,
     revision: i64,
@@ -617,7 +625,7 @@ fn insert_agent(
     now: i64,
 ) -> AppResult<String> {
     let checked = check_agent(&input)?;
-    let handle = free_handle(tx, project_id, &checked.name)?;
+    let handle = free_handle(tx, project_id, &checked.name, None)?;
     let username = free_username(tx, project_id, &handle)?;
     let id = auth::insert_agent(tx, &username, &checked.name, now, &actor.user_id)?;
     tx.execute(
@@ -658,9 +666,14 @@ fn insert_agent(
     Ok(id)
 }
 
-/// A short name in plain letters, such as `ulugbek`, that no other agent of
-/// the office has. Claude Code starts the agent by it.
-fn free_handle(tx: &Transaction<'_>, project_id: &str, name: &str) -> AppResult<String> {
+/// A short name in plain letters, such as `mina`, that no agent of the office
+/// has but `own`, who gets a new one. Claude Code starts the agent by it.
+fn free_handle(
+    tx: &Transaction<'_>,
+    project_id: &str,
+    name: &str,
+    own: Option<&str>,
+) -> AppResult<String> {
     let mut base = String::new();
     for character in fold(name).chars() {
         if character.is_ascii_alphanumeric() {
@@ -675,16 +688,17 @@ fn free_handle(tx: &Transaction<'_>, project_id: &str, name: &str) -> AppResult<
         base => base,
     };
     let mut taken = tx.prepare_cached(
-        "SELECT EXISTS(SELECT 1 FROM office_agents WHERE project_id=?1 AND handle=?2)",
+        "SELECT EXISTS(SELECT 1 FROM office_agents
+         WHERE project_id=?1 AND handle=?2 AND user_id IS NOT ?3)",
     )?;
-    first_free(base, "-", |handle| {
+    first_free(base, |handle| {
         Ok(RESERVED_HANDLES.contains(&handle)
-            || taken.query_row(params![project_id, handle], |row| row.get(0))?)
+            || taken.query_row(params![project_id, handle, own], |row| row.get(0))?)
     })
 }
 
 /// The agent's account name: its handle and the project's task prefix, such as
-/// `ulugbek.web`.
+/// `mina.web`.
 fn free_username(tx: &Transaction<'_>, project_id: &str, handle: &str) -> AppResult<String> {
     let prefix: String = tx.query_row(
         "SELECT lower(task_prefix) FROM projects WHERE id=?1",
@@ -694,21 +708,17 @@ fn free_username(tx: &Transaction<'_>, project_id: &str, handle: &str) -> AppRes
     let mut taken = tx.prepare_cached("SELECT EXISTS(SELECT 1 FROM users WHERE username=?1)")?;
     let mut base = format!("{handle}.{prefix}");
     base.truncate(USERNAME_MAX - 3);
-    first_free(&base, "-", |username| {
+    first_free(&base, |username| {
         Ok(taken.query_row([username], |row| row.get(0))?)
     })
 }
 
-fn first_free(
-    base: &str,
-    separator: &str,
-    mut is_taken: impl FnMut(&str) -> AppResult<bool>,
-) -> AppResult<String> {
+fn first_free(base: &str, mut is_taken: impl FnMut(&str) -> AppResult<bool>) -> AppResult<String> {
     if !is_taken(base)? {
         return Ok(base.to_owned());
     }
     for number in 2..10_000 {
-        let name = format!("{base}{separator}{number}");
+        let name = format!("{base}-{number}");
         if !is_taken(&name)? {
             return Ok(name);
         }
@@ -742,7 +752,7 @@ fn update_agent(
             "UPDATE users SET display_name=?1,updated_at=?2,revision=revision+1 WHERE id=?3",
             params![checked.name, now, agent.id],
         )?;
-        let handle = free_handle(tx, &agent.project_id, &checked.name)?;
+        let handle = free_handle(tx, &agent.project_id, &checked.name, Some(&agent.id))?;
         tx.execute(
             "UPDATE office_agents SET handle=?1 WHERE user_id=?2",
             params![handle, agent.id],

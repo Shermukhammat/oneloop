@@ -316,7 +316,7 @@ const DONE_TASKS_SQL: &str = concat!(
     task_columns!(),
     " FROM tasks t WHERE t.project_id=?1 AND t.deleted_at IS NULL AND t.status='done'
         AND t.completed_at>=?2
-      ORDER BY t.completed_at DESC,t.id DESC LIMIT ?3"
+      ORDER BY t.completed_at DESC,t.completion_order DESC,t.id DESC LIMIT ?3"
 );
 
 fn tasks(connection: &Connection, project_id: &str, now: i64) -> AppResult<Vec<OfficeTask>> {

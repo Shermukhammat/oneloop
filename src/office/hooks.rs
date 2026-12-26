@@ -12,11 +12,12 @@ use uuid::Uuid;
 
 use super::{
     OfficeService, act,
-    hub::{Effect, Moment},
+    hub::{Effect, LATE_SECONDS, Moment},
     keys::{Link, SEEN_EVERY},
     model::{Agent, Doing, clean, clean_line, shorten},
-    orders::{self, MESSAGE_MAX, Said, say},
+    orders::{self, HANDOUT_MAX, MESSAGE_MAX, Said, say},
     runs::{self, Run, Task, Usage, Wanted},
+    team,
 };
 use crate::{AppResult, auth::token_hash, clock::unix_now, domain::TaskStatus, matching::fold};
 
@@ -76,7 +77,7 @@ impl HookEvent {
     }
 
     /// Whether it only changes what a character does, and nothing that is
-    /// saved.
+    /// saved. Claude Code tells these in the background.
     fn only_shows(&self) -> bool {
         match self.hook_event_name.as_str() {
             "PreToolUse" | "PostToolUseFailure" => !act::starts_agent(self.tool()),
@@ -98,14 +99,14 @@ struct Chat {
     id: String,
     team_id: Option<String>,
     last_seen_at: i64,
-    ended: bool,
+    ended_at: Option<i64>,
 }
 
 impl Chat {
     fn find(connection: &Connection, link_id: &str, session_id: &str) -> AppResult<Option<Self>> {
         Ok(connection
             .prepare_cached(
-                "SELECT id,team_id,last_seen_at,ended_at IS NOT NULL FROM office_chats
+                "SELECT id,team_id,last_seen_at,ended_at FROM office_chats
                  WHERE connection_id=?1 AND session_id=?2",
             )?
             .query_row([link_id, session_id], |row| {
@@ -113,7 +114,7 @@ impl Chat {
                     id: row.get(0)?,
                     team_id: row.get(1)?,
                     last_seen_at: row.get(2)?,
-                    ended: row.get(3)?,
+                    ended_at: row.get(3)?,
                 })
             })
             .optional()?)
@@ -140,10 +141,10 @@ impl Chat {
                 id,
                 team_id: None,
                 last_seen_at: now,
-                ended: false,
+                ended_at: None,
             });
         };
-        if chat.ended {
+        if chat.ended_at.is_some() {
             let led: bool = tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM office_chats WHERE team_id=?1 AND ended_at IS NULL)",
                 [&chat.team_id],
@@ -152,7 +153,7 @@ impl Chat {
             if led {
                 chat.team_id = None;
             }
-            chat.ended = false;
+            chat.ended_at = None;
         } else if now - chat.last_seen_at < SEEN_EVERY {
             return Ok(chat);
         }
@@ -237,20 +238,28 @@ fn show(
     let Some(chat) = Chat::find(connection, &link.id, &event.session_id)? else {
         return Ok(None);
     };
-    if chat.ended || now - chat.last_seen_at >= SEEN_EVERY {
-        return Ok(None);
-    }
     let run = match event.agent_id.as_deref() {
-        Some(worker) => match Run::by_worker(connection, &chat.id, worker)? {
-            Some(run) if run.ended => return Ok(None),
-            Some(run) => Some(run),
-            None if !event.is_helper() && Run::unnamed(connection, &chat.id)?.is_some() => {
-                return Ok(None);
-            }
-            None => None,
-        },
+        Some(worker) => Run::by_worker(connection, &chat.id, worker)?,
         None => None,
     };
+    let ended_at = chat
+        .ended_at
+        .or_else(|| run.as_ref().and_then(|run| run.ended_at));
+    if let Some(ended_at) = ended_at {
+        // A step that comes in just after the end came before it.
+        let late = now - ended_at <= LATE_SECONDS;
+        return Ok(late.then(|| Seen {
+            project_id: link.project_id,
+            answer: None,
+            effects: Vec::new(),
+        }));
+    }
+    let is_new_worker = run.is_none() && event.agent_id.is_some() && !event.is_helper();
+    if now - chat.last_seen_at >= SEEN_EVERY
+        || (is_new_worker && Run::unnamed(connection, &chat.id)?.is_some())
+    {
+        return Ok(None);
+    }
     let who = match run {
         Some(run) => Some(Who {
             agent: Agent::find(connection, &run.agent_id)?,
@@ -284,10 +293,8 @@ fn leads(chat: &Chat) -> Effect {
 /// What a character does for a tool, a failure or a permission.
 fn acts(chat: &Chat, event: &HookEvent, who: Option<&Who>, effects: &mut Vec<Effect>) {
     if event.agent_id.is_none() {
-        effects.push(Effect::Busy {
-            chat_id: chat.id.clone(),
-            busy: true,
-        });
+        let chat_id = chat.id.clone();
+        effects.push(Effect::Step { chat_id });
     }
     let Some(who) = who else { return };
     let tool = event.tool();
@@ -359,6 +366,7 @@ impl Desk<'_> {
         let starts_agent = act::starts_agent(event.tool());
         match event.hook_event_name.as_str() {
             "UserPromptSubmit" => return self.prompted(event),
+            "SessionStart" => return self.starts_over(),
             "PreToolUse" if starts_agent => return self.starts_agent(event),
             "PostToolUse" | "PostToolUseFailure" if starts_agent => self.started_agent(event)?,
             "PreToolUse" | "PostToolUseFailure" | "PermissionRequest" => {
@@ -372,6 +380,7 @@ impl Desk<'_> {
             }
             "SubagentStop" => self.reported(event)?,
             "Stop" => self.stopped(event)?,
+            "Interrupt" => self.turn_ends()?,
             "StopFailure" => self.failed(event)?,
             "SessionEnd" => self.gone()?,
             _ => {}
@@ -405,7 +414,7 @@ impl Desk<'_> {
             return Ok(None);
         };
         let agent = Agent::find(self.tx, &run.agent_id)?;
-        if run.ended {
+        if run.ended_at.is_some() {
             runs::reopen(self.tx, &run.id)?;
             if let Some(task_id) = &run.task_id {
                 self.attempt("move the task back", || {
@@ -487,11 +496,22 @@ impl Desk<'_> {
         if !prompt.starts_with(['<', '/']) {
             self.ordered(&team_id, prompt)?;
         }
-        let waiting = orders::take(self.tx, &self.link, &team_id, self.now)?;
+        let waiting = orders::take(self.tx, &self.link, &team_id, HANDOUT_MAX, self.now)?;
         Ok(waiting.map(|words| {
             self.effects.push(Effect::News);
-            context(words)
+            context("UserPromptSubmit", words)
         }))
+    }
+
+    /// Claude Code has cut the chat's history down, and with it what the chat
+    /// knew about its team.
+    fn starts_over(&mut self) -> AppResult<Option<Value>> {
+        let (Some(_), Some(lead)) = (&self.chat.team_id, &self.lead) else {
+            return Ok(None);
+        };
+        let teams = team::names(self.tx, &self.link.project_id)?;
+        let words = brief(self.tx, &self.link, &teams, &lead.agent)?;
+        Ok(Some(context("SessionStart", words)))
     }
 
     /// Shows on the office page what the person asked the team in the chat.
@@ -521,15 +541,7 @@ impl Desk<'_> {
     /// The chat starts to lead a team: `/office` and an order, or the name of
     /// a team before it. The chat that led the team goes on as a plain one.
     fn leads_team(&mut self, words: &str) -> AppResult<Value> {
-        let teams = self
-            .tx
-            .prepare_cached(
-                "SELECT id,name FROM office_teams WHERE project_id=?1 ORDER BY position",
-            )?
-            .query_map([&self.link.project_id], |row| {
-                Ok((row.get(0)?, row.get(1)?))
-            })?
-            .collect::<Result<Vec<(String, String)>, _>>()?;
+        let teams = team::names(self.tx, &self.link.project_id)?;
         let (team_id, order) = named_team(&teams, words);
         let before: Option<String> = self
             .tx
@@ -556,14 +568,15 @@ impl Desk<'_> {
         self.lead = Some(alone(lead));
         self.lead_acts(Doing::Think, String::new());
         self.ordered(team_id, order)?;
-        if let Some(waiting) = orders::take(self.tx, &self.link, team_id, self.now)? {
+        let room = HANDOUT_MAX.saturating_sub(words.chars().count());
+        if let Some(waiting) = orders::take(self.tx, &self.link, team_id, room, self.now)? {
             words.push_str("\n\n");
             words.push_str(&waiting);
         }
         self.effects.push(Effect::News);
         // Its waiter may have to stop, or may start to get orders.
         self.effects.push(Effect::Call);
-        Ok(context(words))
+        Ok(context("UserPromptSubmit", words))
     }
 
     /// Notes what finished agents used, from the notices Claude Code gives
@@ -839,7 +852,7 @@ impl Desk<'_> {
         }
     }
 
-    /// The chat's turn is over: it waits for its agents, or for an order.
+    /// The chat has answered, for everyone in the office to read.
     fn stopped(&mut self, event: &HookEvent) -> AppResult<()> {
         self.forget_lost(event)?;
         let answer = event.last_assistant_message.as_deref().unwrap_or_default();
@@ -865,6 +878,12 @@ impl Desk<'_> {
                 self.says(&lead_id, answer);
             }
         }
+        self.turn_ends()
+    }
+
+    /// The chat's turn is over, also when the person stopped it: the lead waits
+    /// for the agents still at work, or is free.
+    fn turn_ends(&mut self) -> AppResult<()> {
         match runs::working(self.tx, &self.chat.id)?.as_slice() {
             [] => self.lead_acts(Doing::Idle, String::new()),
             [name] => self.lead_acts(Doing::Wait, name.clone()),
@@ -901,7 +920,7 @@ impl Desk<'_> {
                         id: row.get(0)?,
                         agent_id: row.get(2)?,
                         task_id: None,
-                        ended: false,
+                        ended_at: None,
                     },
                 ))
             })?
@@ -958,10 +977,10 @@ impl Desk<'_> {
     }
 }
 
-/// An answer that adds words to what the chat reads with its next step.
-fn context(words: String) -> Value {
+/// The answer to an event that adds words to what the chat reads next.
+fn context(event: &str, words: String) -> Value {
     json!({"hookSpecificOutput": {
-        "hookEventName": "UserPromptSubmit",
+        "hookEventName": event,
         "additionalContext": words,
     }})
 }

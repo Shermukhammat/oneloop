@@ -24,7 +24,7 @@ pub(super) struct Run {
     pub id: String,
     pub agent_id: String,
     pub task_id: Option<String>,
-    pub ended: bool,
+    pub ended_at: Option<i64>,
 }
 
 impl Run {
@@ -33,7 +33,7 @@ impl Run {
             id: row.get(0)?,
             agent_id: row.get(1)?,
             task_id: row.get(2)?,
-            ended: row.get(3)?,
+            ended_at: row.get(3)?,
         })
     }
 
@@ -44,7 +44,7 @@ impl Run {
     ) -> AppResult<Option<Self>> {
         Ok(connection
             .prepare_cached(
-                "SELECT id,agent_id,task_id,ended_at IS NOT NULL FROM office_runs
+                "SELECT id,agent_id,task_id,ended_at FROM office_runs
                  WHERE chat_id=?1 AND call_id=?2",
             )?
             .query_row([chat_id, call_id], Self::from_row)
@@ -60,7 +60,7 @@ impl Run {
     ) -> AppResult<Option<Self>> {
         Ok(connection
             .prepare_cached(
-                "SELECT id,agent_id,task_id,ended_at IS NOT NULL FROM office_runs
+                "SELECT id,agent_id,task_id,ended_at FROM office_runs
                  WHERE chat_id=?1 AND worker_id=?2 ORDER BY started_at DESC LIMIT 1",
             )?
             .query_row([chat_id, worker_id], Self::from_row)
@@ -71,7 +71,7 @@ impl Run {
     pub(super) fn unnamed(connection: &Connection, chat_id: &str) -> AppResult<Option<Self>> {
         Ok(connection
             .prepare_cached(
-                "SELECT id,agent_id,task_id,0 FROM office_runs
+                "SELECT id,agent_id,task_id,ended_at FROM office_runs
                  WHERE chat_id=?1 AND worker_id IS NULL AND ended_at IS NULL
                  ORDER BY started_at,id LIMIT 1",
             )?
@@ -235,7 +235,8 @@ impl Task {
     ) -> AppResult<Option<Self>> {
         Ok(connection
             .prepare_cached(&format!(
-                "SELECT {} FROM tasks t WHERE t.project_id=?1 AND t.deleted_at IS NULL
+                "SELECT {} FROM tasks t INDEXED BY tasks_project_status_idx
+                 WHERE t.project_id=?1 AND t.deleted_at IS NULL
                  AND t.status IN ('planning','in_progress','in_review') AND t.search_title=?2
                  ORDER BY t.task_number DESC LIMIT 1",
                 Self::COLUMNS

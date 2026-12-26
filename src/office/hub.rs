@@ -15,6 +15,12 @@ use super::model::Doing;
 /// A chat that has been silent this long is taken for gone, such as one whose
 /// computer went to sleep, and its agents are shown as free.
 const SILENT_SECONDS: i64 = 30 * 60;
+/// No step takes longer, because Claude Code stops a command after ten
+/// minutes. One that seems to has ended, and that report got lost.
+const STEP_SECONDS: i64 = 15 * 60;
+/// How late a report may be. Steps are told in the background, so one may come
+/// in after the end of its turn, until its sender gives up.
+pub(super) const LATE_SECONDS: i64 = 5;
 /// A waiting chat asks again about every 50 seconds.
 const LISTENING_SECONDS: i64 = 80;
 /// Moments kept for a slow page.
@@ -58,6 +64,11 @@ pub(super) enum Effect {
     Busy {
         chat_id: String,
         busy: bool,
+    },
+    /// The chat itself takes a step, so it is busy. When its turn has just
+    /// ended the report is late, and the effects after this one don't count.
+    Step {
+        chat_id: String,
     },
     /// The team a chat leads now.
     Leads {
@@ -147,7 +158,9 @@ struct Act {
 #[derive(Default)]
 struct Chat {
     team_id: Option<String>,
+    /// Whether it is in the middle of a turn, and when that was last heard.
     busy: bool,
+    turn: i64,
     seen: i64,
     waiter: Option<Waiter>,
 }
@@ -159,6 +172,18 @@ struct Waiter {
 }
 
 impl Chat {
+    fn is_busy(&self, now: i64) -> bool {
+        self.busy && now - self.turn <= STEP_SECONDS
+    }
+
+    /// Notes whether it is busy. Returns whether that changed.
+    fn turns(&mut self, busy: bool, now: i64) -> bool {
+        let changed = self.is_busy(now) != busy;
+        self.busy = busy;
+        self.turn = now;
+        changed
+    }
+
     fn listens(&self, now: i64) -> bool {
         self.waiter
             .as_ref()
@@ -221,11 +246,17 @@ impl Floor {
                     Effect::Call => calls = true,
                     Effect::Called { call_id, agent_id } => state.called(call_id, agent_id),
                     Effect::Busy { chat_id, busy } => {
-                        let chat = state.chat(&chat_id, now);
-                        changed |= chat.busy != busy;
+                        let turned = state.chat(&chat_id, now).turns(busy, now);
+                        changed |= turned;
                         // A chat that just became free may take an order.
-                        calls |= chat.busy && !busy;
-                        chat.busy = busy;
+                        calls |= turned && !busy;
+                    }
+                    Effect::Step { chat_id } => {
+                        let chat = state.chat(&chat_id, now);
+                        if !chat.busy && now - chat.turn <= LATE_SECONDS {
+                            break;
+                        }
+                        changed |= chat.turns(true, now);
                     }
                     Effect::Leads { chat_id, team_id } => {
                         changed |= state.lead(&chat_id, team_id, now);
@@ -273,7 +304,14 @@ impl Floor {
             people: state
                 .people
                 .iter()
-                .filter(|(_, act)| act.doing != Doing::Idle && here(&act.chat_id))
+                .filter(|(_, act)| {
+                    let goes_on = match act.doing {
+                        Doing::Idle => false,
+                        Doing::Wait | Doing::Ask | Doing::Fail => true,
+                        _ => now - act.since <= STEP_SECONDS,
+                    };
+                    goes_on && here(&act.chat_id)
+                })
                 .map(|(agent_id, act)| {
                     let act = LiveAct {
                         doing: act.doing,
@@ -290,7 +328,7 @@ impl Floor {
                 .filter(|chat| chat.is_here(now))
                 .filter_map(|chat| {
                     let team = LiveTeam {
-                        busy: chat.busy,
+                        busy: chat.is_busy(now),
                         listening: chat.listens(now),
                     };
                     Some((chat.team_id.clone()?, team))
@@ -335,7 +373,11 @@ impl Floor {
             started,
             seen: now,
         });
-        let turn = if chat.busy { Turn::Busy } else { Turn::Free };
+        let turn = if chat.is_busy(now) {
+            Turn::Busy
+        } else {
+            Turn::Free
+        };
         drop(state);
         if taken_over {
             // The older waiter looks again and learns that it was replaced.
@@ -366,6 +408,10 @@ impl State {
     }
 
     fn chat(&mut self, chat_id: &str, now: i64) -> &mut Chat {
+        if !self.chats.contains_key(chat_id) {
+            // The ones that went without a word don't pile up.
+            self.chats.retain(|_, chat| chat.is_here(now));
+        }
         let chat = self.chats.entry(chat_id.to_owned()).or_default();
         chat.seen = now;
         chat
@@ -454,7 +500,7 @@ mod tests {
     #[test]
     fn a_silent_chat_leaves_its_agents_free_unless_it_waits() {
         let floor = Floor::default();
-        floor.apply(vec![act("chat", "bek", Doing::Run)], 0);
+        floor.apply(vec![act("chat", "bek", Doing::Wait)], 0);
         assert_eq!(floor.live(SILENT_SECONDS).people.len(), 1);
         assert!(floor.live(SILENT_SECONDS + 1).people.is_empty());
         floor.wait("chat", "team", "5.1", SILENT_SECONDS);
@@ -466,6 +512,62 @@ mod tests {
             SILENT_SECONDS + 61,
         );
         assert_eq!(floor.live(SILENT_SECONDS + 61), Live::default());
+    }
+
+    #[test]
+    fn a_step_whose_end_was_never_told_is_over_in_time() {
+        let floor = Floor::default();
+        let busy = Effect::Busy {
+            chat_id: "chat".into(),
+            busy: true,
+        };
+        floor.wait("chat", "team", "5.1", 5);
+        floor.apply(vec![busy, act("chat", "bek", Doing::Run)], 10);
+        for (now, goes_on) in [(10 + STEP_SECONDS, true), (11 + STEP_SECONDS, false)] {
+            let turn = floor.wait("chat", "team", "5.1", now);
+            assert_eq!(turn == Turn::Busy, goes_on);
+            let live = floor.live(now);
+            assert_eq!(live.teams["team"].busy, goes_on);
+            assert_eq!(live.people.contains_key("bek"), goes_on);
+        }
+    }
+
+    #[test]
+    fn a_step_told_after_the_end_of_its_turn_changes_nothing() {
+        let floor = Floor::default();
+        let step = || {
+            let chat_id = "chat".into();
+            vec![Effect::Step { chat_id }, act("chat", "bek", Doing::Run)]
+        };
+        let turn = |busy| {
+            let chat_id = "chat".into();
+            vec![Effect::Busy { chat_id, busy }]
+        };
+        floor.wait("chat", "team", "5.1", 5);
+        floor.apply(step(), 10);
+        assert!(floor.live(10).teams["team"].busy);
+        floor.apply(turn(false), 11);
+        floor.apply(vec![act("chat", "bek", Doing::Idle)], 11);
+        floor.apply(step(), 11 + LATE_SECONDS);
+        let live = floor.live(11 + LATE_SECONDS);
+        assert!(!live.teams["team"].busy && live.people.is_empty());
+        // The next turn may begin at once, or go on without a word.
+        floor.apply(turn(true), 12);
+        floor.apply(step(), 12);
+        assert!(floor.live(12).teams["team"].busy);
+        floor.apply(turn(false), 20);
+        floor.apply(step(), 21 + LATE_SECONDS);
+        assert_eq!(floor.live(21 + LATE_SECONDS).people.len(), 1);
+    }
+
+    #[test]
+    fn chats_that_went_without_a_word_do_not_pile_up() {
+        let floor = Floor::default();
+        for chat in 0..100 {
+            let chat_id = format!("chat-{chat}");
+            floor.apply(vec![Effect::Step { chat_id }], chat * SILENT_SECONDS);
+        }
+        assert!(lock(&floor.state).chats.len() <= 2);
     }
 
     #[test]

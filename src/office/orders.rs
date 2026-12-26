@@ -29,9 +29,9 @@ use crate::{
 pub(super) const MESSAGE_MAX: usize = 4_000;
 /// Orders that may wait for one team at once.
 const WAITING_MAX: i64 = 20;
-/// The most text one turn of a chat gets, below what Claude Code takes from a
-/// hook. The rest follows with the next turn.
-const HANDOUT_MAX: usize = 9_000;
+/// The most characters one turn of a chat gets, below what Claude Code takes
+/// from a hook. The rest follows with the next turn.
+pub(super) const HANDOUT_MAX: usize = 9_000;
 /// How long a waiting chat's request stays open. It is shorter than the time
 /// after which proxies give up.
 const WAIT: Duration = Duration::from_secs(50);
@@ -202,11 +202,13 @@ pub(super) fn say(tx: &Transaction<'_>, said: Said<'_>, now: i64) -> AppResult<S
 }
 
 /// Takes the words that wait for a team, for its chat's next turn: what the
-/// person ordered and what other teams said. Returns nothing when none wait.
+/// person ordered and what other teams said, up to `room` characters. Returns
+/// nothing when none wait.
 pub(super) fn take(
     tx: &Transaction<'_>,
     link: &Link,
     team_id: &str,
+    room: usize,
     now: i64,
 ) -> AppResult<Option<String>> {
     struct Waiting {
@@ -251,7 +253,7 @@ pub(super) fn take(
             )
         };
         length += part.chars().count();
-        if !parts.is_empty() && length > HANDOUT_MAX {
+        if length > room {
             break;
         }
         parts.push(part);
@@ -357,7 +359,7 @@ impl OfficeService {
                     let project_id = link.project_id.clone();
                     let words = self
                         .db
-                        .transaction(move |tx| take(tx, &link, &team_id, now))
+                        .transaction(move |tx| take(tx, &link, &team_id, HANDOUT_MAX, now))
                         .await?;
                     if let Some(words) = words {
                         let busy = Effect::Busy {

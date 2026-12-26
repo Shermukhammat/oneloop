@@ -118,7 +118,7 @@ CREATE TABLE office_runs (
 CREATE INDEX office_runs_agent_idx ON office_runs(agent_id, started_at);
 CREATE INDEX office_runs_project_idx ON office_runs(project_id, started_at);
 CREATE INDEX office_runs_task_idx ON office_runs(task_id) WHERE task_id IS NOT NULL;
-CREATE INDEX office_runs_open_idx ON office_runs(chat_id, worker_id) WHERE ended_at IS NULL;
+CREATE INDEX office_runs_worker_idx ON office_runs(chat_id, worker_id, started_at);
 
 -- What is said in the office: a person's order to a team, a team's answer to
 -- the people, and talk from one team to another. `team_id` is the team that
