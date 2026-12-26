@@ -1,0 +1,165 @@
+{
+ "name": "Aurora",
+ "accent": "#4c8f7a",
+ "logo": null,
+ "team": [
+  {
+   "role": "Project manager",
+   "id": "s",
+   "name": "Aziz",
+   "lead": true,
+   "seat": 0,
+   "kind": "lead",
+   "color": "#e0723c",
+   "doing": "plan",
+   "about": "today",
+   "look": {
+    "top": "blazer",
+    "topColor": "#2f3c57",
+    "hair": "short",
+    "beard": true,
+    "skin": "#dba67c"
+   }
+  },
+  {
+   "role": "Designer",
+   "id": "n",
+   "name": "Malika",
+   "lead": false,
+   "seat": 1,
+   "kind": "design",
+   "color": "#8f7be0",
+   "doing": "design",
+   "about": "lesson-page",
+   "look": {
+    "top": "shirt",
+    "topColor": "#8f7be0",
+    "hair": "long",
+    "hairColor": "#3a261d",
+    "skin": "#f3cfb3",
+    "legsColor": "#4a4658"
+   }
+  },
+  {
+   "role": "Frontend",
+   "id": "j",
+   "name": "Bek",
+   "lead": false,
+   "seat": 2,
+   "kind": "frontend",
+   "color": "#4f8fe0",
+   "doing": "write",
+   "about": "sign-in.jsx",
+   "look": {
+    "top": "hoodie",
+    "topColor": "#4f8fe0",
+    "hair": "side",
+    "glasses": true
+   }
+  },
+  {
+   "role": "Backend",
+   "id": "t",
+   "name": "Timur",
+   "lead": false,
+   "seat": 3,
+   "kind": "backend",
+   "color": "#3f9e78",
+   "doing": "run",
+   "about": "cargo test",
+   "look": {
+    "top": "hoodie",
+    "topColor": "#3f9e78",
+    "hair": "doppi",
+    "skin": "#dba67c"
+   }
+  },
+  {
+   "role": "Mobile",
+   "id": "u",
+   "name": "Jasmin",
+   "lead": false,
+   "seat": 4,
+   "kind": "mobile",
+   "color": "#e2a33b",
+   "doing": "browse",
+   "about": "docs.flutter.dev",
+   "look": {
+    "top": "tee",
+    "topColor": "#e2a33b",
+    "hair": "curly",
+    "headphones": true,
+    "skin": "#c68c5f"
+   }
+  },
+  {
+   "role": "Testing",
+   "id": "z",
+   "name": "Zilola",
+   "lead": false,
+   "seat": 5,
+   "kind": "testing",
+   "color": "#d8574f",
+   "doing": "test",
+   "about": "payments",
+   "look": {
+    "top": "shirt",
+    "topColor": "#d8574f",
+    "hair": "scarf",
+    "gearColor": "#3d7f8c"
+   }
+  }
+ ],
+ "tasks": [
+  {
+   "title": "Payment by Click",
+   "status": "planning",
+   "agent": "t"
+  },
+  {
+   "title": "Course search",
+   "status": "planning",
+   "agent": "j"
+  },
+  {
+   "title": "Student profile page",
+   "status": "planning",
+   "agent": "n"
+  },
+  {
+   "title": "Push notices",
+   "status": "planning",
+   "agent": "u"
+  },
+  {
+   "title": "Sign-in page for schools",
+   "status": "in_progress",
+   "agent": "j"
+  },
+  {
+   "title": "Lesson video player",
+   "status": "in_progress",
+   "agent": "u"
+  },
+  {
+   "title": "Daily backups",
+   "status": "in_review",
+   "agent": "t"
+  },
+  {
+   "title": "Six colour skins",
+   "status": "done",
+   "agent": "n"
+  },
+  {
+   "title": "Teacher panel on phones",
+   "status": "done",
+   "agent": "j"
+  },
+  {
+   "title": "Bot menu button",
+   "status": "done",
+   "agent": "t"
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI office</title>
+<meta name="claude:search" content="A live 3D office where AI agents work as people at desks. Drag to look around, click a person to see their task, and give the team lead an order to watch it become tasks. The team is simulated, so nothing runs behind it. Also known as an agent office or agent dashboard.">
+<link rel="stylesheet" href="demo.css">
+<link rel="stylesheet" href="styles/office.css">
+</head>
+<body>
+<main id="stage" aria-label="The office in 3D">
+  <div id="loading" role="status">Opening the office…</div>
+  <header id="title"><span id="mark"></span><div><h1 id="name"></h1><p id="count"></p></div></header>
+  <div id="view" role="toolbar" aria-label="View">
+    <button type="button" data-view="in" aria-label="Closer"><svg viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg></button>
+    <button type="button" data-view="out" aria-label="Farther"><svg viewBox="0 0 16 16"><path d="M3.2 8h9.6"/></svg></button>
+    <button type="button" data-view="reset" aria-label="Whole office"><svg viewBox="0 0 16 16"><path d="M2.6 6V3.6a1 1 0 0 1 1-1H6M10 2.6h2.4a1 1 0 0 1 1 1V6M13.4 10v2.4a1 1 0 0 1-1 1H10M6 13.4H3.6a1 1 0 0 1-1-1V10"/></svg></button>
+    <button type="button" data-view="time" aria-label="Day or evening"><svg viewBox="0 0 16 16"><path d="M13.2 9.7A5.6 5.6 0 0 1 6.3 2.8a5.6 5.6 0 1 0 6.9 6.9z"/></svg></button>
+  </div>
+  <form id="order"><label for="text" id="to"></label><input id="text" autocomplete="off" maxlength="160"><button aria-label="Send the order"><svg viewBox="0 0 16 16"><path d="M8 13V3.4M3.8 7.4 8 3.2l4.2 4.2"/></svg></button></form>
+</main>
+<aside>
+  <section id="teams" aria-label="Team"></section>
+  <section aria-label="Latest"><h2>Latest</h2><ol id="latest"></ol></section>
+  <p id="note">Example team. Everything here is simulated, so no agent runs and no tokens are used.</p>
+</aside>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
