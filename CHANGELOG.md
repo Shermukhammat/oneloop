@@ -32,8 +32,8 @@ takes your orders to them.
   Code starts on it by itself. The lead gives out the work, the agents' tasks
   move on the Board, and each report stays on its task. Teams can talk to each
   other.
-- One command connects a project's folder to its office. Showing agents at work
-  uses no tokens. See
+- One command connects a project's folder to its office, on macOS, Linux and
+  Windows. Showing agents at work uses no tokens. See
   [The office](https://code19m.github.io/oneloop/mcp.html#the-office).
 - Over MCP, `list_projects` says which projects have an office (`hasOffice`),
   and lists of people say who is an office agent (`isAgent`).

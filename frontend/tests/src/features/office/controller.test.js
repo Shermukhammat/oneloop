@@ -11,10 +11,11 @@ const own = value => JSON.parse(JSON.stringify(value));
  * The office page in jsdom, with a scripted API, command runner, app shell and
  * live stream. A stand-in for the 3D office notes what it is told.
  */
-function fixture({ page = { canManage: true, canOpen: false, office: office() }, scene = true, graphics = true, touch = false } = {}) {
+function fixture({ page = { canManage: true, canOpen: false, office: office() }, scene = true, graphics = true, touch = false, system = 'Linux x86_64' } = {}) {
   const dom = new JSDOM('<header class="topbar"></header><main id="main"></main><div id="overlay-root"></div>', { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, d = w.document, main = d.getElementById('main');
   w.matchMedia = query => ({ matches: touch && query.includes('coarse'), addEventListener() {} });
+  Object.defineProperty(w.navigator, 'platform', { value: system });
   w.HTMLCanvasElement.prototype.getContext = () => (graphics ? {} : null);
   const state = { page, pages: {}, now: 1_000_000, requests: [], commands: [], toasts: [], menu: null, confirmation: null, fields: [], timers: [], sources: [], loads: 0, scenes: [], portraits: 0, unsaved: null, copied: [] };
   const listeners = new Set();
@@ -423,6 +424,21 @@ test('connecting waits for the folder, shows it, and makes a new command for the
   assert.match(t.text('[data-office-connect]'), /Waiting for the folder/);
 });
 
+test('on Windows the command is one for PowerShell, and the other is a press away', async () => {
+  const t = await opened({ system: 'Win32' }), shown = () => t.text('.office-command code'), chosen = () => t.text('[data-office-do="system"][aria-pressed="true"]');
+  const plain = 'curl -fsS http://localhost/api/office/setup/abc | sh', inPowerShell = `& "$env:ProgramFiles\\Git\\bin\\sh.exe" -c '${plain}'`;
+  await t.press('[data-office-action="connect"]');
+  assert.deepEqual([chosen(), shown()], ['Windows', inPowerShell]);
+  await t.press('[data-office-do="copy"]');
+  await t.press('[data-office-do="system"]');
+  assert.deepEqual([chosen(), shown()], ['macOS, Linux, WSL', plain]);
+  assert.equal(t.d.activeElement, t.$('[data-office-do="system"][aria-pressed="true"]'), 'the keyboard stays on the choice');
+  await t.press('[data-office-do="copy"]');
+  assert.deepEqual(t.state.copied, [inPowerShell, plain]);
+  assert.equal(t.d.activeElement, t.$('[data-office-do="copy"]'));
+  assert.equal(t.state.requests.filter(request => request.startsWith('POST')).length, 1, 'both run the same command');
+});
+
 test('a command that is too old or could not be made says so and offers another', async () => {
   const t = await opened(), said = () => t.text('[data-office-connect]');
   await t.press('[data-office-action="connect"]');
@@ -434,4 +450,5 @@ test('a command that is too old or could not be made says so and offers another'
   t.state.failRequest = null;
   await t.press('[data-office-do="setup"]');
   assert.match(said(), /Waiting for the folder/);
+  assert.equal(t.d.activeElement, t.$('[data-office-do="copy"]'), 'the keyboard goes on with the new command');
 });

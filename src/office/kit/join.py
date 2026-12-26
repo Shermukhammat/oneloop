@@ -51,7 +51,7 @@ def main(action, path, part_path):
         return
     if whole:
         text = json.dumps(whole, indent=2, ensure_ascii=False) + "\n"
-        with open(path, "w", encoding="utf-8") as file:
+        with open(path, "w", encoding="utf-8", newline="\n") as file:
             file.write(text)
     elif os.path.exists(path):
         os.remove(path)

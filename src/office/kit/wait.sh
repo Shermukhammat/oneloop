@@ -10,8 +10,9 @@ body="{\"session\":\"$session\",\"waiter\":\"$(date +%s).$$\"}"
 line='
 '
 pause=5
-# It ends with the Claude Code that started it.
-while kill -0 "$PPID" 2>/dev/null; do
+# It ends with the Claude Code that reads what it prints. On Windows it can't
+# see which program started it.
+while printf ' ' 2>/dev/null; do
   reply=$(curl -s -m 75 -H @headers.txt -H 'Content-Type: application/json' \
     -d "$body" -w '\n%{http_code}' "$url" 2>/dev/null)
   case ${reply##*"$line"} in

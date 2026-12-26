@@ -1762,6 +1762,8 @@ async fn a_logo_is_a_small_picture_of_the_office() {
 #[cfg(unix)]
 #[tokio::test]
 async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
+    use std::os::unix::fs::PermissionsExt;
+
     let address = format!("127.0.0.1:{}", support::free_port());
     let instance = Instance::at(format!("http://{address}")).await;
     instance.ok("mia", "office.open", office(), None).await;
@@ -1786,8 +1788,22 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     write(settings, &own_settings.to_string());
     write(servers, "{ not json");
 
+    // Programs as a computer with Windows has them. Its python3 only offers to
+    // install one, and `wslpath` tells where Windows finds a folder.
+    let programs = instance.root.path().join("programs");
+    std::fs::create_dir(&programs).unwrap();
+    let program = |name: &str, line: &str| {
+        let program = programs.join(name);
+        std::fs::write(&program, format!("#!/bin/sh\n{line}\n")).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    program("python3", "exit 49");
+    program("python", r#"PATH=${PATH#*:} exec python3 "$@""#);
+    program("wslpath", r"printf '%s\n' 'C:\Users\mia\my app'");
+    let path = format!("{}:{}", programs.display(), std::env::var("PATH").unwrap());
     let run = async |command: String, input: &str| {
         let folder = folder.clone();
+        let path = path.clone();
         let input = input.to_owned();
         let output = tokio::task::spawn_blocking(move || {
             use std::{io::Write, process::Stdio};
@@ -1795,6 +1811,7 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
                 .args(["-c", &command])
                 .current_dir(&folder)
                 .env("CLAUDE_PROJECT_DIR", &folder)
+                .env("PATH", &path)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -1847,6 +1864,22 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         let text = std::fs::read_to_string(folder.join(file)).unwrap();
         assert!(!text.contains("oloffice_"), "people may share {file}");
     }
+    let helper = || {
+        let servers = read(servers);
+        let helper = &servers["mcpServers"]["office"]["headersHelper"];
+        helper.as_str().unwrap().to_owned()
+    };
+    assert_eq!(
+        helper(),
+        r"cat .claude/office/headers.json || type .claude\office\headers.json",
+        "a shell and Windows' cmd.exe understand it"
+    );
+    let (code, headers, error) = run(helper(), "").await;
+    assert_eq!(code, 0, "{error}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&headers).unwrap(),
+        json!({"Authorization": key})
+    );
     let (code, _, error) = run(first, "").await;
     assert!(
         code == 1 && error.contains("expired or was used"),
@@ -1854,8 +1887,17 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     );
 
     // A folder that connects again stands in the office once, with a new key.
+    // Linux keeps this one: cmd.exe can't stand in it and needs its whole path.
+    program(
+        "wslpath",
+        r"printf '%s\n' '\\wsl.localhost\Ubuntu\home\mia\my app'",
+    );
     let (code, _, error) = run(command().await, "").await;
     assert_eq!(code, 0, "{error}");
+    assert_eq!(
+        helper(),
+        r#"cat .claude/office/headers.json || type "\\wsl.localhost\Ubuntu\home\mia\my app\.claude\office\headers.json""#
+    );
     assert_ne!(read(".claude/office/headers.json")["Authorization"], key);
     assert_eq!(read(settings)["hooks"]["Stop"].as_array().unwrap().len(), 2);
     let connections = instance.page().await["connections"].clone();
@@ -1896,20 +1938,53 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         (2, "Office order from Mia: Say \"hi\" & go\n")
     );
 
+    // It ends with the Claude Code that reads what it prints. On Windows a
+    // script can't see which program started it.
+    let (reader, output) = std::io::pipe().unwrap();
+    drop(reader);
+    let mut waiter = std::process::Command::new("sh")
+        .args(["-c", &wait])
+        .env("CLAUDE_PROJECT_DIR", &folder)
+        .stdin(std::process::Stdio::piped())
+        .stdout(output)
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut waiter.stdin.take().unwrap(), event.as_bytes()).unwrap();
+    let ended = async {
+        while waiter.try_wait().unwrap().is_none() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let ended = tokio::time::timeout(Duration::from_secs(20), ended).await;
+    waiter.kill().unwrap();
+    assert!(ended.is_ok(), "a waiter that nobody reads waits for orders");
+
     // With the office gone from this folder, its scripts say nothing at all.
     let connection = json!({"connectionId":connections[0]["id"]});
     instance
         .ok("mia", "office.disconnect", connection, None)
         .await;
     for command in [told, wait] {
-        assert_eq!(
-            run(command, &event).await,
-            (0, String::new(), String::new())
-        );
+        let (code, words, error) = run(command, &event).await;
+        assert_eq!((code, words.trim(), error.as_str()), (0, "", ""));
     }
     let (code, _, error) = run("sh .claude/office/remove.sh".into(), "").await;
     assert_eq!(code, 0, "{error}");
     assert_eq!((read(settings), read(servers)), (own_settings, own_servers));
     assert!(!folder.join(".claude/office").exists());
     assert!(!folder.join(".claude/skills").exists());
+
+    // A folder without settings needs nothing that can change them.
+    for name in ["python", "node"] {
+        program(name, "exit 49");
+    }
+    for file in [settings, servers] {
+        std::fs::remove_file(folder.join(file)).unwrap();
+    }
+    let (code, _, error) = run(command().await, "").await;
+    assert_eq!(code, 0, "{error}");
+    assert!(read(settings)["hooks"].is_object() && read(servers)["mcpServers"].is_object());
+    let (code, _, error) = run("sh .claude/office/remove.sh".into(), "").await;
+    assert_eq!(code, 0, "{error}");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
 }

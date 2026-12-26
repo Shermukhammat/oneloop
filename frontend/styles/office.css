@@ -212,6 +212,7 @@
 .office-connect .hint { display: block; color: var(--ink-ghost); font-size: var(--text-sm); line-height: 1.45; }
 .office-steps .hint { margin-top: 6px; }
 .office-connect > .hint { margin-top: 18px; }
+.office-systems { width: fit-content; margin-top: 10px; }
 .office-command { align-items: flex-start; margin-top: 8px; padding: 10px 10px 10px 14px; }
 .office-command code { flex: 1; min-width: 0; padding: 5px 0; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
 .office-connect-state { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--ink-muted); font-size: var(--text-label); }

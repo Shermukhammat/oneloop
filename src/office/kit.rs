@@ -7,6 +7,7 @@ const SETUP: &str = include_str!("kit/setup.sh");
 const SEND: &str = include_str!("kit/send.sh");
 const WAIT: &str = include_str!("kit/wait.sh");
 const REMOVE: &str = include_str!("kit/remove.sh");
+const JOIN_SH: &str = include_str!("kit/join.sh");
 const JOIN_PY: &str = include_str!("kit/join.py");
 const JOIN_JS: &str = include_str!("kit/join.js");
 const SKILL: &str = include_str!("kit/SKILL.md");
@@ -23,6 +24,7 @@ const WAITER_SECONDS: u32 = 24 * 60 * 60;
 /// everything else is in order.
 pub(super) fn script(base_url: &str, code: &str, project: &str) -> String {
     let at = |path: &str| quoted(&format!("{base_url}/api/office/{path}"));
+    let settings = serde_json::to_string_pretty(&settings()).unwrap_or_default();
     let send = SEND.replace("@SEND_URL@", &at("hooks"));
     let wait = WAIT.replace("@WAIT_URL@", &at("wait"));
     // The files come before the values, so text in a value is never taken for
@@ -32,11 +34,11 @@ pub(super) fn script(base_url: &str, code: &str, project: &str) -> String {
         ("@SEND@", send.as_str()),
         ("@WAIT@", wait.as_str()),
         ("@REMOVE@", REMOVE),
+        ("@JOIN_SH@", JOIN_SH),
         ("@JOIN_PY@", JOIN_PY),
         ("@JOIN_JS@", JOIN_JS),
         ("@SKILL@", SKILL),
-        ("@SETTINGS@", &pretty(&settings())),
-        ("@MCP@", &pretty(&mcp(base_url))),
+        ("@SETTINGS@", &settings),
     ] {
         script = script.replacen(place, file.trim_end(), 1);
     }
@@ -51,10 +53,6 @@ pub(super) const EXPIRED: &str = "\
 echo 'This command has expired or was used. Copy a new one from the office page.' >&2
 exit 1
 ";
-
-fn pretty(value: &Value) -> String {
-    serde_json::to_string_pretty(value).unwrap_or_default()
-}
 
 /// The office's part of `.claude/settings.local.json`. Claude Code waits for
 /// the office only where the answer matters. What an agent is doing goes out
@@ -102,16 +100,6 @@ fn settings() -> Value {
     })
 }
 
-/// The office's part of `.mcp.json`. The key stays out of it, because people
-/// commit this file.
-fn mcp(base_url: &str) -> Value {
-    json!({"mcpServers": {"office": {
-        "type": "http",
-        "url": format!("{base_url}/mcp/office"),
-        "headersHelper": "cat \"${CLAUDE_PROJECT_DIR:-.}/.claude/office/headers.json\"",
-    }}})
-}
-
 /// A value as one word of a shell script, whatever it holds.
 fn quoted(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
@@ -132,9 +120,10 @@ mod tests {
             "@SEND@",
             "@WAIT@",
             "@REMOVE@",
+            "@JOIN_SH@",
             "@JOIN_PY@",
+            "@JOIN_JS@",
             "@SETTINGS@",
-            "@MCP@",
             "@BASE@",
             "@CODE@",
             "@SEND_URL@",
@@ -145,6 +134,5 @@ mod tests {
         assert!(script.contains(r"'It'\''s @SKILL@ $(reboot) `x`'"));
         assert!(script.contains("https://work.example/api/office/wait"));
         assert!(script.contains("https://work.example/api/office/hooks"));
-        assert!(script.contains("https://work.example/mcp/office"));
     }
 }

@@ -8,6 +8,7 @@
  */
 
 import { completeForm, presentFormError } from '../../app/form-feedback.js';
+import { onWindows } from '../../app/keys.js';
 import { UIAction, escapeHtml as esc } from '../../app/markup.js';
 import { setTrustedHTML } from '../../app/trusted-types.js';
 import { formatInstant } from '../../data/time.js';
@@ -21,7 +22,7 @@ import { KINDS, LIMITS, MODELS, agentById, ago, kindOf, leadOf, teamById } from 
  * What a dialog holds until it is saved, so a redraw of the page keeps it.
  * @typedef {{
  *   id:string,values:Record<string, string>,recruits:Recruit[],look:Look,color:string,kindPicked:boolean,
- *   setup:{id:string,command:string,expiresAt:number,used:boolean}|null,failure:string,asked:boolean,known:Set<string>,
+ *   setup:{id:string,command:string,expiresAt:number,used:boolean}|null,failure:string,asked:boolean,known:Set<string>,windows:boolean,
  * }} Draft
  */
 
@@ -73,7 +74,7 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     const start = own?.agents.length ?? 0, recruits = (kind === 'open' ? SUGGESTED.slice(0, 4) : kind === 'team-new' ? [{ name: '', role: 'Team lead' }, { name: '', role: '' }] : []).map((item, i) => ({ ...item, ...newLook(start + i) }));
     return {
       id, values, recruits, look: agent ? { ...lookOf(agent), ...(agent.look.topColor ? {} : { topColor: undefined }) } : fresh.look, color: agent?.color ?? fresh.color, kindPicked: !!agent,
-      setup: null, failure: '', asked: false, known: new Set(own?.connections.filter(item => item.setupExpiresAt === null).map(item => item.id)),
+      setup: null, failure: '', asked: false, known: new Set(own?.connections.filter(item => item.setupExpiresAt === null).map(item => item.id)), windows: onWindows,
     };
   }
 
@@ -145,16 +146,21 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
   const connectHtml = () => ['<h2>Connect Claude Code</h2>', `<div class="office-connect" data-office-connect>${connectBody()}</div><div class="modal-actions"><button type="button" class="btn" ${UIAction('closeOverlays')}>Done</button></div>`];
   /** The folder that the command of this dialog connected. */
   const connected = () => office()?.connections.find(item => item.setupExpiresAt === null && item.personId === me() && !draft?.known.has(item.id));
+  /** The command for the chosen terminal. PowerShell gets the shell of Git for Windows, which Claude Code uses there too. */
+  const commandText = () => { const command = draft?.setup?.command ?? ''; return draft?.windows ? `& "$env:ProgramFiles\\Git\\bin\\sh.exe" -c '${command}'` : command; };
   function connectBody() {
-    const own = office(), { setup, failure } = /** @type {Draft} */ (draft), now = (api.serverNow?.() ?? Date.now()) / 1000;
+    const own = office(), { setup, failure, windows } = /** @type {Draft} */ (draft), now = (api.serverNow?.() ?? Date.now()) / 1000;
     if (!own) return '';
     const folders = own.connections.filter(item => item.setupExpiresAt === null), fresh = connected(), over = !!setup && (setup.used || setup.expiresAt <= now);
     const time = setup ? formatInstant(setup.expiresAt * 1000, data.timeZone || 'UTC', () => {}).slice(11, 16) : '';
-    const command = failure ? `<p class="office-connect-state" data-state="fail">${esc(failure)}</p><button type="button" class="btn" data-office-do="setup">Try again</button>`
-      : over ? '<p class="office-connect-state">This command no longer works.</p><button type="button" class="btn" data-office-do="setup">New command</button>'
-        : setup ? `<div class="pw-box office-command"><code class="mono" role="textbox" aria-readonly="true" tabindex="0" aria-label="Command">${esc(setup.command)}</code><button type="button" class="btn" data-office-do="copy">${ICONS.copy} Copy</button></div>` : '<p class="office-connect-state" role="status">Making a command…</p>';
+    const system = (/** @type {string} */ name, /** @type {string} */ label, /** @type {boolean} */ on) => `<button type="button" class="${on ? 'on' : ''}" aria-pressed="${on}" data-office-do="system" data-name="${esc(name)}">${label}</button>`;
+    const command = fresh ? `<p class="office-connect-state" data-state="done" role="status">${esc(fresh.name)} is connected</p><button type="button" class="btn quiet" data-office-do="setup">Connect another folder</button>`
+      : failure ? `<p class="office-connect-state" data-state="fail">${esc(failure)}</p><button type="button" class="btn" data-office-do="setup">Try again</button>`
+        : over ? '<p class="office-connect-state">This command no longer works.</p><button type="button" class="btn" data-office-do="setup">New command</button>'
+          : !setup ? '<p class="office-connect-state" role="status" tabindex="-1">Making a command…</p>'
+            : `<div class="seg office-systems" role="group" aria-label="Your terminal">${system('unix', 'macOS, Linux, WSL', !windows)}${system('windows', 'Windows', windows)}</div><div class="pw-box office-command"><code class="mono" role="textbox" aria-readonly="true" tabindex="0" aria-label="Command">${esc(commandText())}</code><button type="button" class="btn" data-office-do="copy">${ICONS.copy} Copy</button></div><span class="hint">${windows ? 'In PowerShell, with Git for Windows installed. ' : ''}The command works until ${esc(time)}.</span><p class="office-connect-state" data-state="wait" role="status">Waiting for the folder…</p>`;
     return `<ol class="office-steps">
-        <li><b>In a terminal, go to the project’s folder and run this once</b>${fresh ? `<p class="office-connect-state" data-state="done" role="status">${esc(fresh.name)} is connected</p><button type="button" class="btn quiet" data-office-do="setup">Connect another folder</button>` : `${command}<span class="hint">On macOS, Linux or WSL.${setup && !over ? ` The command works until ${esc(time)}.` : ''}</span>${setup && !over ? '<p class="office-connect-state" data-state="wait" role="status">Waiting for the folder…</p>' : ''}`}</li>
+        <li><b>In a terminal, go to the project’s folder and run this once</b>${command}</li>
         <li><b>Open the folder in Claude Code and type <kbd>/office</kbd> with what you want done</b><span class="hint">In the desktop app or a terminal. That chat becomes the team’s lead.</span></li>
       </ol>
       <p class="hint">Everybody in this project sees what is said in that chat, and which files and programs the agents work with. The office doesn’t keep what is in the files.</p>
@@ -311,13 +317,14 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     },
     'remove-logo': () => void changeLogo(() => api.removeOfficeLogo(place()?.id)),
     setup: () => void askSetup(),
+    system(button) { if (draft) draft.windows = button.dataset.name === 'windows'; paintConnect(); },
     async copy() {
-      try { await windowObject.navigator.clipboard.writeText(draft?.setup?.command ?? ''); toast('Copied'); } catch { toast('Copy failed. Select the command and copy it.', 'error'); }
+      try { await windowObject.navigator.clipboard.writeText(commandText()); toast('Copied'); } catch { toast('Copy failed. Select the command and copy it.', 'error'); }
     },
     disconnect(button) {
       const id = button.dataset.id ?? '', folder = office()?.connections.find(item => item.id === id);
       if (folder) app()?.confirm({
-        title: `Disconnect ${folder.name}?`, action: 'Disconnect', text: 'Claude Code in this folder no longer shows here or takes orders. To take the office’s files out of the folder too, run “sh .claude/office/remove.sh” in it.',
+        title: `Disconnect ${folder.name}?`, action: 'Disconnect', text: 'Claude Code in this folder no longer shows here or takes orders. To take the office’s files out of the folder too, run “sh .claude/office/remove.sh” in it, on Windows with Git Bash.',
         confirm: () => commands.execute('office.disconnect', { connectionId: id }, { interactionKey: `office-disconnect:${id}` }).catch(report).then(() => load({ background: true })),
       });
     },
@@ -356,9 +363,12 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     if (draft?.setup && connected()) draft.setup.used = true;
     const box = form?.querySelector('[data-office-connect]'), body = draft?.id === 'connect' && box ? connectBody() : '';
     if (!box || !body || body === drawn) return;
-    const held = box.contains(documentObject.activeElement);
+    const held = box.contains(documentObject.activeElement) ? /** @type {HTMLElement} */ (documentObject.activeElement).dataset : null;
     drawn = body; setTrustedHTML(box, body);
-    if (held) /** @type {HTMLElement|null} */ (box.querySelector('[data-office-do]'))?.focus({ preventScroll: true });
+    if (!held) return;
+    // the keyboard stays on what it pressed, or goes to what comes next
+    const same = [.../** @type {NodeListOf<HTMLElement>} */ (box.querySelectorAll('[data-office-do]'))].find(item => ['officeDo', 'name', 'id'].every(key => item.dataset[key] === held[key]));
+    (same ?? ['[data-office-do="copy"]', '[data-office-do="setup"]', '[tabindex="-1"]'].map(selector => /** @type {HTMLElement|null} */ (box.querySelector(selector))).find(Boolean))?.focus({ preventScroll: true });
   }
   let drawn = '';
 

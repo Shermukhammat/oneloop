@@ -245,11 +245,13 @@ office needs neither the connection nor the plugin above.
 
 ### Connect a folder
 
-You need the project's **Board** permission, and Claude Code 2.1.335 or newer on
-macOS, Linux or WSL.
+You need the project's **Board** permission, and Claude Code 2.1.335 or newer. On
+Windows, you also need [Git for Windows](https://git-scm.com/downloads/win).
 
 1. On the **Office** page, choose **Connect Claude Code**. It shows a command
-   that works once, for 15 minutes.
+   that works once, for 15 minutes. **Windows** shows the one for PowerShell. If
+   your project is in WSL, use the other one, in WSL, even when you open the
+   folder from Windows. That one works in Git Bash too.
 2. In a terminal, go to your project's folder and run the command.
 3. Open the folder in Claude Code, in the desktop app or a terminal, and start a
    new chat. Type `/office` and what you want done, such as
@@ -303,9 +305,9 @@ needs them:
 
 ### Disconnect a folder
 
-Run `sh .claude/office/remove.sh` in the folder. Then choose **Claude Code** on
-the **Office** page, and **Disconnect** beside the folder, so that its key stops
-working. A key also stops working for good when your
+Run `sh .claude/office/remove.sh` in the folder, on Windows with Git Bash. Then
+choose **Claude Code** on the **Office** page, and **Disconnect** beside the
+folder, so that its key stops working. A key also stops working for good when your
 [other connections](#revoke-access) end. Connect the folder again then.
 
 The command that connects a folder writes only into that folder: `.mcp.json`,

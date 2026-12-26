@@ -19,17 +19,11 @@ main() {
   if [ "$here" = / ] || [ "$here" = "$home" ]; then
     stop 'Go to the folder of your project first, then run the command again.'
   fi
-  [ -w . ] || stop 'You may not write into this folder.'
 
+  # A folder with settings for Claude Code keeps them, next to the office's.
   join=
   if [ -s .mcp.json ] || [ -s .claude/settings.local.json ]; then
-    if python3 -I -c '' 2>/dev/null; then
-      join='python3 -I .claude/office/join.py'
-    elif node -e '' 2>/dev/null; then
-      join='node .claude/office/join.js'
-    else
-      stop 'This folder has settings for Claude Code already. Adding to them needs python3 or node.'
-    fi
+    join='sh .claude/office/join.sh'
   fi
 
   # A folder that this office connected before gives its old key back.
@@ -40,7 +34,7 @@ main() {
   fi
 
   umask 077
-  mkdir -p .claude/office .claude/skills/office || stop 'Could not make .claude/office.'
+  mkdir -p .claude/office .claude/skills/office || stop 'You may not write into this folder.'
   printf '*\n' > .claude/office/.gitignore
   printf '*\n' > .claude/skills/office/.gitignore
 
@@ -53,6 +47,9 @@ OFFICE_FILE
   cat > .claude/office/remove.sh <<'OFFICE_FILE'
 @REMOVE@
 OFFICE_FILE
+  cat > .claude/office/join.sh <<'OFFICE_FILE'
+@JOIN_SH@
+OFFICE_FILE
   cat > .claude/office/join.py <<'OFFICE_FILE'
 @JOIN_PY@
 OFFICE_FILE
@@ -62,11 +59,32 @@ OFFICE_FILE
   cat > .claude/skills/office/SKILL.md <<'OFFICE_FILE'
 @SKILL@
 OFFICE_FILE
-  cat > .claude/office/mcp.json <<'OFFICE_FILE'
-@MCP@
-OFFICE_FILE
   cat > .claude/office/settings.json <<'OFFICE_FILE'
 @SETTINGS@
+OFFICE_FILE
+
+  # Claude Code has a shell print the key, and on Windows cmd.exe. They start in
+  # this folder. But cmd.exe can't when Windows reaches the folder over the
+  # network, as it does with the folders of WSL. Then it needs the whole path.
+  headers='.claude\\office\\headers.json'
+  place=$(wslpath -w "$here" 2>/dev/null || cygpath -w "$here" 2>/dev/null)
+  case $place in
+    '\\'*)
+      place=$(printf '%s' "$place" | sed 's/\\/\\\\/g')
+      headers="\\\"$place\\\\$headers\\\""
+      ;;
+  esac
+  # The key itself stays out of this file, because people commit it.
+  cat > .claude/office/mcp.json <<OFFICE_FILE
+{
+  "mcpServers": {
+    "office": {
+      "type": "http",
+      "url": "$base/mcp/office",
+      "headersHelper": "cat .claude/office/headers.json || type $headers"
+    }
+  }
+}
 OFFICE_FILE
 
   if [ -n "$join" ]; then
