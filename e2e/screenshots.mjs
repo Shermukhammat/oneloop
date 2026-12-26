@@ -7,9 +7,9 @@
 // into a disposable data directory under target/screenshots/, then moves the
 // seeded timestamps into the past so the history reads like two weeks of work.
 // It serves the result on a local port, captures the Board, Search, the Roadmap,
-// a task page and an HTML file in Chromium, and stops the server. Dates are
-// relative to today, so the pictures always look current. pngquant and oxipng
-// compress the images when they are installed.
+// a task page, an HTML file and the Office in Chromium, and stops the server.
+// Dates are relative to today, so the pictures always look current. pngquant and
+// oxipng compress the images when they are installed.
 //
 // It runs target/debug/oneloop, as the journeys do; a debug build serves the web
 // client from disk. Set ONELOOP_TEST_BINARY to use another build. CI does not run
@@ -21,6 +21,8 @@ import { mkdir, rm, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, request } from '@playwright/test';
+import examples from '../tools/office-demo/offices.json' with { type: 'json' };
+import { connectFolder } from './support/office.mjs';
 import { attachFile, cli, command, serve, stopServer } from './support/server.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -190,6 +192,29 @@ const work = [
   { ago: 40 * MINUTE, author: 'daniel', event: 'Tests started' },
 ];
 
+// The office opens for its own picture, after the others are taken. Its teams are
+// the first example of tools/office-demo. Each has a chat, whose agents are at
+// work with a tool or have reported.
+const officeTeams = examples[0].teams;
+const officeChats = [
+  { prompt: '/office Get the balance cards ready for the private beta.',
+    answer: 'Everybody has a task. I read each report before the beta build.',
+    agents: [
+      { description: 'Ada: Check the cards on a slow line', prompt: 'Try the accounts home on 3G and with one card.',
+        report: 'The cards show within a second on 3G. One card fills the row, as planned. Nothing is left.' },
+      { description: 'Nadia: First day without a card', prompt: 'What a new customer sees before the first card.', tool: 'Write', input: { file_path: 'no-cards.svg' } },
+      { description: 'Mina: Invitation page for the beta', prompt: 'One page with the code and both store links.', tool: 'Edit', input: { file_path: 'invite.tsx' } },
+      { description: 'Theo: Card order in the accounts answer', prompt: 'The card used last comes first.', tool: 'Bash', input: { command: 'cargo test' } },
+      { description: 'Max: Cards on small phones', prompt: 'The row stays readable at 320 px.', tool: 'Read', input: { file_path: 'card_row.dart' } },
+    ] },
+  { prompt: '/office Marketing Invite the first two hundred customers.',
+    answer: 'Lou writes the email, and Dani makes a short film of the cards.',
+    agents: [
+      { description: 'Lou: Email for the beta', prompt: 'Two short paragraphs and the link.', tool: 'Write', input: { file_path: 'invitation.md' } },
+      { description: 'Dani: Film of the new cards', prompt: 'Fifteen seconds, without sound.', tool: 'WebSearch', input: { query: 'app preview length' } },
+    ] },
+];
+
 // ---------------------------------------------------------------------------
 // The instance
 
@@ -355,7 +380,7 @@ async function seed(browser, log) {
       }
     }
     await phase(log, 0);
-    return { password: passwords.maya, taskKey, reportKey: created[measured].taskKey };
+    return { password: passwords.maya, projectId: project.id, taskKey, reportKey: created[measured].taskKey };
   } finally {
     await Promise.all(Object.values(clients).map(api => api.dispose()));
     await stopServer(server);
@@ -423,7 +448,31 @@ async function settle(page) {
   await page.waitForTimeout(500);
 }
 
-async function capture(browser, url, { password, taskKey, reportKey }) {
+/** Opens the office and has its teams start on their work. */
+async function openOffice(url, { password, projectId }) {
+  const { api } = await signIn(url, 'maya', password);
+  try {
+    await command(api, 'office.open', { projectId, teams: officeTeams });
+    const startChat = await connectFolder(api, projectId);
+    for (const { prompt, answer, agents } of officeChats) {
+      const chat = startChat();
+      await chat.report('UserPromptSubmit', { prompt });
+      for (const agent of agents) await chat.startAgent(agent.description, agent);
+      for (const { description: id, tool, input, report } of agents) {
+        const by = { agent_id: id, agent_type: 'general-purpose' };
+        if (tool) await chat.report('PreToolUse', { ...by, tool_name: tool, tool_use_id: `tool-${id}`, tool_input: input });
+        else await chat.report('SubagentStop', { ...by, last_assistant_message: report });
+      }
+      await chat.report('Stop', { last_assistant_message: answer });
+      await chat.waitForOrder(500);
+    }
+  } finally {
+    await api.dispose();
+  }
+}
+
+async function capture(browser, url, story) {
+  const { password, taskKey, reportKey } = story;
   const context = await browser.newContext({
     viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce',
     locale: 'en-US', timezoneId: 'UTC',
@@ -459,9 +508,15 @@ async function capture(browser, url, { password, taskKey, reportKey }) {
       route: `task/${reportKey}?file=${report.name}`, ready: 'iframe.html-preview', size: { width: 1200, height: 580 },
       arrange: () => page.frameLocator('iframe.html-preview').locator('.chart b').first().waitFor(),
     },
+    office: {
+      before: () => openOffice(url, story),
+      route: 'office', ready: '.office-view canvas',
+      arrange: () => page.locator('.office-opening').waitFor({ state: 'hidden', timeout: 60_000 }),
+    },
   };
   const files = [];
   for (const [name, shot] of Object.entries(shots)) {
+    await shot.before?.();
     await page.setViewportSize(shot.size ?? VIEWPORT);
     await page.goto(`${url}/#/${shot.route}`);
     await page.locator('.sidebar').waitFor();
