@@ -1,5 +1,5 @@
-//! `POST /api/commands`: the one browser endpoint for domain, comment, Inbox
-//! and Knowledge writes.
+//! `POST /api/commands`: the one browser endpoint for domain, comment, Inbox,
+//! Knowledge and office writes.
 use super::input::{ApiJson, CommandInput};
 use crate::{
     AppError, AppResult, AppState,
@@ -8,6 +8,7 @@ use crate::{
     command::{Command, CommandResult},
     domain::DomainOperation,
     knowledge::KnowledgeOperation,
+    office::OfficeOperation,
 };
 use axum::{Extension, Json, extract::State};
 use serde_json::Value;
@@ -32,6 +33,11 @@ pub(crate) async fn execute(
     } else if let Some(operation) = KnowledgeOperation::parse(name) {
         state
             .knowledge
+            .execute(&actor, input.command(operation)?)
+            .await
+    } else if let Some(operation) = OfficeOperation::parse(name) {
+        state
+            .office
             .execute(&actor, input.command(operation)?)
             .await
     } else {

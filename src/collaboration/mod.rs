@@ -20,4 +20,6 @@ pub use runtime::{CollaborationRuntime, LiveEvent, OutboxWorker};
 pub use service::CollaborationService;
 
 pub(crate) use runtime::{enqueue_access_change_tx, sync_cursor};
-pub(crate) use service::{card_activity, changes_activity, enqueue_inbox_change_tx};
+pub(crate) use service::{
+    COMMENT_MAX, card_activity, changes_activity, create_comment, enqueue_inbox_change_tx,
+};

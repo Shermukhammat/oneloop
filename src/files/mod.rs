@@ -18,6 +18,7 @@ pub use service::{
     PendingAttachmentUpload, ReadMode, ReplayedUpload,
 };
 pub(crate) use service::{
-    ConditionalRead, ThumbnailRead, UploadDeadline, check_attachment_size, etag_matches,
+    ConditionalRead, Fit, ThumbnailRead, UploadDeadline, check_attachment_size, etag_matches,
+    small_png,
 };
 pub use storage::FileStore;

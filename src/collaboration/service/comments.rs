@@ -2,7 +2,7 @@
 //! text. Changes keep ownership, audit and recipient snapshots together.
 use super::*;
 
-const COMMENT_MAX: usize = 2_000;
+pub(crate) const COMMENT_MAX: usize = 2_000;
 /// Deleted comments whose text the Undo window no longer needs.
 const DELETED_COMMENT_TEXT_SQL: &str = "SELECT id FROM comments
     WHERE deleted_at IS NOT NULL AND content<>'' AND deleted_at<=?1 ORDER BY deleted_at LIMIT ?2";
@@ -90,7 +90,7 @@ impl CollaborationService {
     }
 }
 
-pub(super) fn create_comment(
+pub(crate) fn create_comment(
     tx: &Transaction<'_>,
     actor: &Actor,
     mut input: CommentCreate,

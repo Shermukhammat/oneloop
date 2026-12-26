@@ -2,7 +2,7 @@
 use super::ordering::{placed, task_insert_position};
 use super::*;
 
-pub(super) fn block_task(
+pub(crate) fn block_task(
     tx: &Transaction<'_>,
     actor: &Actor,
     mut input: TaskBlock,
@@ -182,7 +182,7 @@ pub(super) fn update_block_reason(
     Ok(Mutation::one(entity, event, "taskBlock", &input.block_id))
 }
 
-pub(super) fn unblock_task(
+pub(crate) fn unblock_task(
     tx: &Transaction<'_>,
     actor: &Actor,
     mut input: TaskUnblock,

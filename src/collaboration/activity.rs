@@ -100,7 +100,9 @@ fn record_activity_inner(
                 .ok_or_else(|| AppError::internal("activity actor MCP grant is unavailable"))?;
             (Some(grant_id.as_str()), Some(app_name))
         }
-        Some(ActorSource::BrowserSession { .. }) | None => (None, None),
+        Some(ActorSource::BrowserSession { .. } | ActorSource::OfficeKey { .. }) | None => {
+            (None, None)
+        }
     };
     input.metadata = provenance_metadata(input.metadata, grant_id, actor_app_name.as_deref())?;
     let before_json = input.before.as_ref().map(Value::to_string);
@@ -236,10 +238,10 @@ fn project_activity_tx(tx: &Transaction<'_>, context: &ProjectionContext<'_, '_>
             },
         );
     }
-    // Checklist items are notes for the work, and a task's activity shows its
-    // logged events itself, so the feeds stay quiet about both, as about
-    // positions.
-    if matches!(input.entity_type, "checklist" | "task_event") {
+    // Checklist items are notes for the work, a task's activity shows its
+    // logged events itself, and the Office page shows its teams, so the feeds
+    // stay quiet about them, as about positions.
+    if matches!(input.entity_type, "checklist" | "task_event" | "office") {
         return insert_projection(
             tx,
             context,

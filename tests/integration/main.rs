@@ -20,4 +20,5 @@ mod files;
 mod http;
 mod knowledge;
 mod mcp;
+mod office;
 mod runtime;

@@ -497,6 +497,8 @@ fn a_schema_eight_database_puts_every_task_on_its_epics_track() {
         let sql = schema_after.remove(changed).unwrap();
         assert!(sql.contains("oneloop_fold(NEW.title)"), "{sql}");
     }
+    // Schema 13 adds the office, with tables of its own.
+    schema_after.retain(|name, _| !name.starts_with("office_"));
     assert_eq!(schema_after, schema_before);
 }
 
@@ -1092,7 +1094,11 @@ async fn deletion_foreign_keys_use_indexes_or_documented_exceptions() {
             ("security_events","actor_user_id"),("notification_events","actor_user_id"),
             ("upload_reservations","user_id"),("idempotency_keys","actor_user_id"),
             ("oauth_authorization_requests","user_id"),("oauth_authorization_codes","user_id"),
-            ("knowledge_sources","created_by"),("knowledge_sources","updated_by")];
+            ("knowledge_sources","created_by"),("knowledge_sources","updated_by"),
+            ("offices","created_by"),("office_messages","author_id"),("office_messages","person_id"),
+            ("office_messages","agent_id")];
+        // These scans occur once per removed team, over rows that maintenance keeps few.
+        let team_scans = ["office_chats", "office_messages"];
         // Short-lived reservations/transfers/authorization rows are bounded by expiry.
         let transient_scans = [("upload_reservations","task_id"),("mcp_file_transfers","task_id"),
             ("mcp_file_transfers","attachment_id"),("mcp_file_transfers","grant_id"),
@@ -1109,6 +1115,7 @@ async fn deletion_foreign_keys_use_indexes_or_documented_exceptions() {
                 if plans.iter().any(|plan| plan.contains("SEARCH")) { continue; }
                 let allowed = (parent == "projects" && column == "project_id" && project_scans.contains(&table.as_str()))
                     || (parent == "users" && user_scans.contains(&(table.as_str(),column.as_str())))
+                    || (parent == "office_teams" && team_scans.contains(&table.as_str()))
                     || transient_scans.contains(&(table.as_str(),column.as_str()));
                 assert!(allowed, "unindexed cascading FK {table}.{column} -> {parent}: {plans:?}");
             }

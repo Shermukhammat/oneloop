@@ -13,6 +13,7 @@ mod thumbnail;
 mod upload;
 
 pub use avatar::AvatarSlot;
+pub(crate) use decode::{Fit, small_png};
 pub use read::ReadMode;
 pub(crate) use thumbnail::ThumbnailRead;
 pub use upload::{AttachmentUpload, PendingAttachmentUpload, ReplayedUpload};

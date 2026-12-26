@@ -11,6 +11,8 @@ pub struct UserView {
     pub username: String,
     pub name: String,
     pub is_admin: bool,
+    /// An office agent, which works in the project but never signs in.
+    pub is_agent: bool,
     pub is_active: bool,
     pub avatar_url: Option<String>,
     pub revision: i64,

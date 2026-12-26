@@ -11,7 +11,7 @@ mod roadmap;
 mod task;
 pub(super) mod validation;
 
-use block::{block_task, unblock_task, update_block_reason};
+use block::update_block_reason;
 use checklist::{
     add_checklist_item, delete_checklist_item, move_checklist_item, update_checklist_item,
 };
@@ -22,13 +22,16 @@ use pool::{
 };
 use project::{create_project, delete_project, update_project};
 use roadmap::{
-    complete_epic, create_epic, create_milestone, create_track, delete_epic, delete_milestone,
-    delete_track, reopen_epic, reorder_track, restore_epic, update_epic, update_milestone,
-    update_track,
+    complete_epic, create_epic, create_milestone, delete_epic, delete_milestone, delete_track,
+    reopen_epic, reorder_track, restore_epic, update_epic, update_milestone, update_track,
 };
-use task::{create_task, delete_task, move_task, restore_task, update_task};
+use task::{delete_task, restore_task};
 
+// The office writes with these inside its own transactions.
+pub(crate) use block::{block_task, unblock_task};
 pub(crate) use event::purge_deleted_events;
+pub(crate) use roadmap::create_track;
+pub(crate) use task::{create_task, move_task, update_task};
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -65,14 +68,14 @@ use super::{
 };
 
 const TASK_POSITION_GAP: i64 = 1024;
-const NAME_MAX: usize = 60;
+pub(crate) const NAME_MAX: usize = 60;
 const EPIC_TITLE_MAX: usize = 120;
-const TASK_TITLE_MAX: usize = 140;
+pub(crate) const TASK_TITLE_MAX: usize = 140;
 const EPIC_DESCRIPTION_MAX: usize = 2_000;
 const POOL_DESCRIPTION_MAX: usize = 2_000;
-const BLOCK_REASON_MAX: usize = 500;
+pub(crate) const BLOCK_REASON_MAX: usize = 500;
 const BLOCK_RESOLUTION_MAX: usize = 500;
-const TASK_DESCRIPTION_MAX: usize = 4_000;
+pub(crate) const TASK_DESCRIPTION_MAX: usize = 4_000;
 const MILESTONE_DESCRIPTION_MAX: usize = 500;
 /// Searches across projects that run at once.
 pub(super) const SEARCHES: usize = 4;
@@ -311,7 +314,7 @@ fn ensure_project_and_active_user(
         });
     }
     let user: bool = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND is_active=1)",
+        "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND is_active=1 AND is_agent=0)",
         [user_id],
         |row| row.get(0),
     )?;
