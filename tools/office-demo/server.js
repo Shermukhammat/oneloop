@@ -195,3 +195,5 @@ window.fetch = (input, request) => {
   return url.pathname.startsWith('/api/') ? answer(url, request) : network(input, request);
 };
 window.EventSource = /** @type {any} */ (Source);
+// Without an address after `#` the app reads one from the path, and a static host may keep the page in a folder.
+if (!location.hash) history.replaceState(history.state, '', '#/');
