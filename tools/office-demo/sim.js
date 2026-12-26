@@ -116,6 +116,8 @@ export function createSim({ id, prefix, agents, teams, tasks: start, person, see
     task.completedAt = status === 'done' ? at : null;
     onTask(task);
   }
+  /** @param {Task} task @param {{title?:string,details?:string,agentId?:string|null}} changes */
+  function change(task, changes) { Object.assign(task, changes, { revision: task.revision + 1, updatedAt: now() }); onTask(task); }
   function begin(/** @type {Agent} */ agent, /** @type {Task} */ task, at = now()) { runs.unshift({ id: next('r'), agentId: agent.id, taskId: task.id, startedAt: at, endedAt: null, outcome: null, tokens: null }); runs.length = Math.min(runs.length, RUNS); agent.runsToday++; }
   function finish(/** @type {Agent} */ agent, /** @type {Task} */ task, at = now()) {
     const run = runs.find(item => item.taskId === task.id && item.endedAt === null), tokens = Math.round(between(9, 64)) * 1000, report = { id: next('c'), agentId: agent.id, text: oneOf(REPORTS[agent.kind] ?? REPORTS.other), at };
@@ -181,13 +183,19 @@ export function createSim({ id, prefix, agents, teams, tasks: start, person, see
     talk = Math.max(talk, clock + 90);
   }
 
-  /** A lead reads what came in, looks at finished work, hands out tasks, and then plans new ones. @param {Agent} lead */
+  /** A lead reads what came in, looks at finished work, finds somebody for tasks that nobody has, hands out tasks, and then plans new ones. @param {Agent} lead */
   function manage(lead) {
     const own = mind(lead), letter = mail.get(lead.id)?.[0], team = crew(lead), wall = tasks.filter(task => team.some(agent => agent.id === task.agentId));
     if (letter && clock > 1) { mail.get(lead.id)?.shift(); letter.message.takenAt = now(); act(lead, 'read', letter.message.kind === 'order' ? 'your order' : `a message from ${letter.message.author}`); own.left = 4; letter.run(); news(); return; }
     const ready = wall.find(task => task.status === 'in_review');
     if (ready && people[lead.id]?.doing !== 'read') { act(lead, 'read', `#${ready.number}`); own.left = 5; return; }
     if (ready) { move(ready, 'done', lead); act(lead, 'plan', 'the next steps'); own.left = 6; news(); return; }
+    const loose = lead === leads[0] && tasks.find(task => !task.agentId && task.status !== 'done');
+    if (loose) {
+      const load = (/** @type {Agent} */ agent) => wall.filter(task => task.agentId === agent.id && task.status !== 'done').length, agent = team.reduce((least, one) => (load(one) < load(least) ? one : least), team[0] ?? lead);
+      change(loose, { agentId: agent.id }); mind(agent).free = 0; act(lead, 'plan', `#${loose.number}`); own.left = 5; news();
+      return;
+    }
     const free = team.find(agent => mind(agent).free <= clock && !taskOf(agent) && wall.some(task => task.agentId === agent.id && task.status === 'planning'));
     if (free) {
       const task = /** @type {Task} */ (wall.find(item => item.agentId === free.id && item.status === 'planning'));
@@ -221,7 +229,7 @@ export function createSim({ id, prefix, agents, teams, tasks: start, person, see
   for (; ago > 0; ago--) step(1);
 
   return {
-    tasks, runs, messages, people, create, move, step,
+    tasks, runs, messages, people, create, change, move, step,
     /** Whether a lead works on something, and whether their chat waits for orders. */
     teams: () => Object.fromEntries(leads.map(lead => [lead.teamId, { busy: !!people[lead.id], listening: !people[lead.id] }])),
     /** An order for a team, or for one agent, whom the lead passes it on to. @param {string} teamId @param {string|null} agentId @param {string} text */

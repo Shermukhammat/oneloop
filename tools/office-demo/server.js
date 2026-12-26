@@ -78,13 +78,13 @@ const live = (/** @type {Project} */ project) => ({ people: project.sim.people, 
 
 /** Ends a request with an error. */
 class Refusal extends Error { constructor(/** @type {number} */ status, /** @type {string} */ code, /** @type {string} */ message) { super(message); this.status = status; this.code = code; } }
-const notFound = () => new Refusal(404, 'not_found', 'Resource was not found');
+const notFound = () => new Refusal(404, 'not_found', 'Resource was not found'), refused = (what = 'only orders and tasks change here') => new Refusal(412, 'precondition_failed', `This is an example: ${what}`);
 const projectOf = (/** @type {string|null} */ name) => { const found = name === null ? projects[0] : projects.find(project => project.id === name || project.prefix === name); if (!found) throw notFound(); return found; };
 const taskOf = (/** @type {string} */ name) => { for (const project of projects) { const task = project.sim.tasks.find(item => item.id === name || item.key === name); if (task) return { project, task }; } throw notFound(); };
 const userOf = (/** @type {string} */ id) => (id === PERSON.id ? PERSON : projects.flatMap(project => project.agents).find(agent => agent.id === id));
 
 const card = (/** @type {Project} */ project, /** @type {Task} */ task) => ({
-  id: task.id, projectId: project.id, trackId: `${project.id}-track`, epicId: null, taskNumber: task.number, taskKey: task.key, title: task.title, status: task.status, position: task.position, deadline: null,
+  id: task.id, projectId: project.id, trackId: track(project).id, epicId: null, taskNumber: task.number, taskKey: task.key, title: task.title, status: task.status, position: task.position, deadline: null,
   createdAt: task.createdAt, updatedAt: task.updatedAt, startedAt: task.startedAt, completedAt: task.completedAt, completionOrder: task.completedAt === null ? null : task.revision, revision: task.revision,
   assigneeIds: task.agentId ? [task.agentId] : [], activeBlock: null, checklistDone: 0, checklistTotal: 0, checklistVersion: 0,
 });
@@ -98,10 +98,37 @@ function column(project, status, query) {
   return { items: items.map(task => card(project, task)), nextCursor: null, total: items.length };
 }
 const columns = (/** @type {Project} */ project, /** @type {URLSearchParams} */ query) => Object.fromEntries(Object.entries(STATUSES).map(([status, name]) => [name, column(project, status, query)]));
-const lanes = (/** @type {Project} */ project) => {
-  const { blocked, ...section } = counts(project), day = (/** @type {number} */ days) => new Date(Date.now() + days * DAY * 1000).toISOString().slice(0, 10);
-  return { sections: [{ trackId: `${project.id}-track`, epicId: null, ...section }], overdue: 0, firstDay: null, lastDay: null, open: project.sim.tasks.filter(task => task.status !== 'done').map(task => card(project, task)), late: [], days: { from: day(-120), to: day(165), sections: [] }, limits: { days: 400, marks: 400, changeDays: 3660 } };
-};
+/** The day of a time, as `2026-12-26`. */
+const dayOf = (/** @type {number} */ time) => new Date(time * 1000).toLocaleDateString('sv');
+/** How many tasks were done on each day of a window. @param {Project} project @param {string|null} from @param {string|null} to */
+function days(project, from, to) {
+  const start = from ?? dayOf(STARTED - 120 * DAY), end = to ?? dayOf(STARTED + 165 * DAY), done = /** @type {number[]} */ ([]);
+  for (const task of project.sim.tasks) if (task.completedAt !== null) { const day = Math.round((Date.parse(dayOf(task.completedAt)) - Date.parse(start)) / (DAY * 1000)); if (day >= 0 && dayOf(task.completedAt) <= end) done[day] = (done[day] ?? 0) + 1; }
+  return { from: start, to: end, sections: done.length ? [{ trackId: track(project).id, epicId: null, done: Array.from(done, count => count ?? 0) }] : [] };
+}
+/** @param {Project} project @param {string|null} [from] @param {string|null} [to] @param {string[]} [named] */
+function lanes(project, from = null, to = null, named) {
+  const cards = (/** @type {(task:Task) => unknown} */ which) => project.sim.tasks.filter(which).map(task => card(project, task)), done = project.sim.tasks.flatMap(task => (task.completedAt === null ? [] : [dayOf(task.completedAt)])).sort();
+  return {
+    sections: [{ trackId: track(project).id, epicId: null, ...counts(project) }], overdue: 0, firstDay: done[0] ?? null, lastDay: done[done.length - 1] ?? null, open: cards(task => task.status === 'in_progress' || task.status === 'in_review').slice(0, 3), late: [],
+    days: days(project, from, to), limits: { days: 400, marks: 400, changeDays: 3660 }, ...(named ? { tasks: cards(task => named.includes(task.id)) } : {}),
+  };
+}
+/** The tasks behind a mark of the Roadmap. @param {Project} project @param {URLSearchParams} query */
+function marked(project, query) {
+  const from = query.get('from') ?? '', to = query.get('to') ?? '9', kind = query.get('kind');
+  const items = project.sim.tasks.filter(task => (kind === 'done' ? task.completedAt !== null && dayOf(task.completedAt) >= from && dayOf(task.completedAt) <= to : kind === 'open' && (task.status === 'in_progress' || task.status === 'in_review'))).map(task => card(project, task));
+  return { items, total: items.length };
+}
+/** @param {URLSearchParams} query */
+function found(query) {
+  const words = (query.get('query') ?? '').toLowerCase().split(/\s+/).filter(Boolean), only = query.get('projectId'), has = (/** @type {string} */ text) => words.every(word => text.toLowerCase().includes(word));
+  const items = projects.filter(project => !only || project.id === only).flatMap(project => project.sim.tasks.filter(task => has(`${task.key} ${task.title} ${task.details}`)).map(task => {
+    const own = has(`${task.key} ${task.title}`);
+    return { type: 'task', id: task.id, key: task.key, title: task.title, status: task.status, projectId: project.id, foundIn: own ? 'title' : 'description', excerpt: own ? null : task.details, commentId: null, author: null };
+  }));
+  return { tasks: { words, items, nextCursor: null, total: items.length }, epics: { words, items: [], nextCursor: null, total: 0 } };
+}
 const track = (/** @type {Project} */ project) => ({ id: `${project.id}-track`, projectId: project.id, name: 'Work', position: 0, revision: 1 });
 
 function bootstrap(/** @type {URLSearchParams} */ query) {
@@ -150,8 +177,14 @@ const READS = [
   [/^projects\/([^/]+)\/board-view$/, (name, query) => { const project = projectOf(name); return { projectId: project.id, ...columns(project, query), counts: counts(project) }; }],
   [/^projects\/([^/]+)\/board$/, (name, query) => column(projectOf(name), query.get('status') ?? '', query)],
   [/^projects\/([^/]+)\/counts$/, name => counts(projectOf(name))],
-  [/^projects\/([^/]+)\/roadmap\/lanes$/, name => { const project = projectOf(name); return { projectId: project.id, tracks: [track(project)], epics: [], milestones: [], lanes: lanes(project) }; }],
+  [/^projects\/([^/]+)\/roadmap$/, name => { const project = projectOf(name); return { projectId: project.id, tracks: [track(project)], epics: [], milestones: [] }; }],
+  [/^projects\/([^/]+)\/roadmap\/lanes$/, (name, query) => { const project = projectOf(name); return { projectId: project.id, tracks: [track(project)], epics: [], milestones: [], lanes: lanes(project, query.get('from'), query.get('to'), query.get('tasks')?.split(',')) }; }],
+  [/^projects\/([^/]+)\/roadmap\/days$/, (name, query) => days(projectOf(name), query.get('from'), query.get('to'))],
+  [/^projects\/([^/]+)\/roadmap\/list$/, (name, query) => marked(projectOf(name), query)],
   [/^projects\/([^/]+)\/knowledge$/, () => ({ state: 'unconnected', syncing: false, folder: null, checkedAt: null, skippedFiles: 0, files: [] })],
+  [/^projects\/[^/]+\/knowledge\/search$/, () => ({ files: [], documents: [], fileCount: 0, hitCount: 0 })],
+  [/^search$/, (_, query) => found(query)],
+  [/^storage$/, () => ({ budgetBytes: 10_737_418_240, usedBytes: 0, reservedBytes: 0, stagingBytes: 0, previewBytes: 0, permanentBytes: 0, temporaryBytes: 0, pendingDeletionBytes: 0, cleanedRecords: 0, highWatermarkBytes: 8_589_934_592, lowWatermarkBytes: 7_516_192_768, projects: [], recentCleanup: [] })],
   [/^projects\/[^/]+\/pool$/, () => ({ items: [], nextCursor: null, total: 0 })],
   [/^tasks\/([^/]+)$/, name => { const { project, task } = taskOf(name); return details(project, task); }],
   [/^tasks\/([^/]+)\/attachments$/, () => ({ items: [] })],
@@ -163,6 +196,12 @@ const CHANGES = {
   'office.order': ({ projectId, teamId, agentId = null, text }) => { const project = projectOf(projectId), message = project.sim.order(teamId ?? project.teams[0].id, agentId, text); return { entityType: 'officeMessage', id: message.id, projectId: project.id }; },
   'office.order.cancel': ({ messageId }) => { const project = projects.find(item => item.sim.cancel(messageId)); if (!project) throw new Refusal(412, 'precondition_failed', 'The team has read this order already'); return { entityType: 'officeMessage', id: messageId, projectId: project.id }; },
   'task.create': ({ projectId, title, description = '', status = 'planning', assigneeIds = [] }) => { const project = projectOf(projectId), task = project.sim.create(PERSON, title, { details: description, agent: project.agents.find(agent => assigneeIds.includes(agent.id)) ?? null }); if (status !== 'planning') project.sim.move(task, status, PERSON); return { entityType: 'task', ...details(project, task) }; },
+  'task.update': ({ taskId, title, description, assigneeIds, ...others }) => {
+    if (Object.keys(others).length) throw refused();
+    const { project, task } = taskOf(taskId);
+    project.sim.change(task, { ...(title === undefined ? {} : { title }), ...(description === undefined ? {} : { details: description }), ...(assigneeIds ? { agentId: project.agents.find(agent => assigneeIds.includes(agent.id))?.id ?? null } : {}) });
+    return { entityType: 'task', ...details(project, task) };
+  },
   'task.move': ({ taskId, status }) => { const { project, task } = taskOf(taskId); project.sim.move(task, status, PERSON); return { entityType: 'task', ...details(project, task) }; },
 };
 
@@ -178,9 +217,11 @@ async function answer(url, request = {}) {
       if (!read?.found) throw notFound();
       body = read.run(decodeURIComponent(read.found[1] ?? ''), url.searchParams);
     } else {
+      if (path.endsWith('/office/connections')) throw refused('your own oneloop shows the command here');
       const { operation, payload } = path === 'commands' ? JSON.parse(String(request.body)) : { operation: '', payload: null };
-      if (!Object.hasOwn(CHANGES, operation)) throw new Refusal(412, 'precondition_failed', 'This is an example: only orders and tasks change here');
+      if (!Object.hasOwn(CHANGES, operation)) throw refused();
       body = { entities: [CHANGES[operation](payload)], events: [], replayed: false };
+      for (const project of projects) tell(livePath(project), 'moment', { kind: 'news' });
     }
     return new Response(JSON.stringify(body), { headers });
   } catch (error) {
