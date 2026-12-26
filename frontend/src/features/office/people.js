@@ -42,7 +42,7 @@ function palette(look) {
 }
 
 /**
- * One geometry from several parts, painted with the look's colours.
+ * One geometry from several parts, painted with the look's colors.
  * @param {Map<string, import('./glb.js').ModelMesh>} meshes
  * @param {string[]} names
  * @param {Record<string, Color>} colors
@@ -78,7 +78,7 @@ function join(meshes, names, colors) {
   return geometry;
 }
 
-/** The colour of the light a person is made of while they appear. */
+/** The color of the light a person is made of while they appear. */
 export const BUILD_LIGHT = { value: new Color('#6fd6ff') };
 
 /**

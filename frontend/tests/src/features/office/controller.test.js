@@ -11,12 +11,12 @@ const own = value => JSON.parse(JSON.stringify(value));
  * The office page in jsdom, with a scripted API, command runner, app shell and
  * live stream. A stand-in for the 3D office notes what it is told.
  */
-function fixture({ page = { canManage: true, canOpen: false, office: office() }, scene = true, touch = false } = {}) {
+function fixture({ page = { canManage: true, canOpen: false, office: office() }, scene = true, graphics = true, touch = false } = {}) {
   const dom = new JSDOM('<header class="topbar"></header><main id="main"></main><div id="overlay-root"></div>', { url: 'http://localhost/', runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window, d = w.document, main = d.getElementById('main');
   w.matchMedia = query => ({ matches: touch && query.includes('coarse'), addEventListener() {} });
-  w.HTMLCanvasElement.prototype.getContext = () => ({});
-  const state = { page, pages: {}, now: 1_000_000, requests: [], commands: [], toasts: [], menu: null, confirmation: null, fields: [], timers: [], sources: [], scenes: [], portraits: 0, unsaved: null, copied: [] };
+  w.HTMLCanvasElement.prototype.getContext = () => (graphics ? {} : null);
+  const state = { page, pages: {}, now: 1_000_000, requests: [], commands: [], toasts: [], menu: null, confirmation: null, fields: [], timers: [], sources: [], loads: 0, scenes: [], portraits: 0, unsaved: null, copied: [] };
   const listeners = new Set();
   const api = {
     serverNow: () => state.now,
@@ -38,16 +38,15 @@ function fixture({ page = { canManage: true, canOpen: false, office: office() },
     openModal(type, id) { assert.equal(type, 'office'); state.modal = id; d.getElementById('overlay-root').innerHTML = `<div class="modal-wrap"><div class="modal">${controller.modalHtml(id)}</div></div>`; controller.mountDialog(); },
     closeOverlays() { state.modal = null; d.getElementById('overlay-root').replaceChildren(); controller.mountDialog(); },
   };
-  const loadScene = async () => ({
-    async createScene(container, options) {
-      if (!scene) throw new Error('no graphics');
-      const canvas = d.createElement('canvas'), told = [], note = name => (...args) => { told.push([name, ...args]); };
-      container.append(canvas); canvas.tabIndex = 0;
-      const made = { canvas, options, told, gone: false, walk: { on: false }, setWalk(on) { if (on !== made.walk.on) { made.walk.on = on; options.onWalk(on); canvas.focus(); } }, dispose() { made.gone = true; canvas.remove(); } };
-      for (const name of ['setState', 'setPadding', 'setTime', 'setCalm', 'toss', 'visit', 'attend', 'say', 'pick', 'zoom', 'reset', 'focus', 'lookAt', 'steer', 'redraw']) made[name] = note(name);
-      state.scenes.push(made); return made;
-    },
-  });
+  const loadScene = async () => { state.loads++; return { createScene }; };
+  async function createScene(container, options) {
+    if (!scene) throw new Error('no graphics');
+    const canvas = d.createElement('canvas'), told = [], note = name => (...args) => { told.push([name, ...args]); };
+    container.append(canvas); canvas.tabIndex = 0;
+    const made = { canvas, options, told, gone: false, walk: { on: false }, setWalk(on) { if (on !== made.walk.on) { made.walk.on = on; options.onWalk(on); canvas.focus(); } }, dispose() { made.gone = true; canvas.remove(); } };
+    for (const name of ['setState', 'setPadding', 'setTime', 'setCalm', 'toss', 'visit', 'attend', 'say', 'pick', 'zoom', 'reset', 'focus', 'lookAt', 'steer', 'redraw']) made[name] = note(name);
+    state.scenes.push(made); return made;
+  }
   const { createOfficePage } = importModule(dom, 'src/features/office/controller.js');
   const controller = createOfficePage({
     runtime, getApp: () => app, documentObject: d, windowObject: w, loadScene, recovery: { ensureOnline: () => !state.offline, trackUnsaved: (has, drop) => { state.unsaved = { has, drop }; } },
@@ -243,9 +242,16 @@ test('without 3D graphics the list goes on alone, and they can be tried again', 
   assert.equal(rows(t).length, 5);
   await t.press('.office-agent[data-id="a2"]');
   assert.ok(t.$('.office-details'));
-  t.w.HTMLCanvasElement.prototype.getContext = () => null;
   await t.press('[data-office-action="again"]');
-  assert.match(t.text('[data-office-opening]'), /No 3D in this browser/);
+  assert.equal(t.state.loads, 2);
+});
+
+test('a browser without 3D graphics doesn’t load what draws them', async () => {
+  const t = await opened({ graphics: false });
+  assert.match(t.text('[data-office-opening]'), /No 3D in this browser/); assert.equal(t.$('[data-office-action="again"]'), null);
+  assert.equal(rows(t).length, 5);
+  await t.press('[data-office-action="add"]');
+  assert.equal(t.$('[data-office-portrait]').hidden, true, 'nor the person in an agent’s dialog'); assert.equal(t.state.loads, 0);
 });
 
 test('graphics that the browser takes back come again once', async () => {
@@ -344,9 +350,9 @@ test('an agent’s look changes with the arrows and by chance, and saves with wh
   assert.deepEqual([t.text('.modal h2'), t.$('#office-name').value, t.text('[data-office-shows=hair]')], ['Mina', 'Mina', 'Bob']);
   for (let i = 0; i < 4; i++) await t.press('[data-office-do="step"][data-name="hair"][data-by="1"]');
   assert.equal(t.text('[data-office-shows=hair]'), 'Headscarf');
-  assert.equal(t.$('[aria-label="Hair colour"]').inert, true, 'a headscarf covers the hair');
+  assert.equal(t.$('[aria-label="Hair color"]').inert, true, 'a headscarf covers the hair');
   await t.press('[data-office-do="step"][data-name="hair"][data-by="-1"]');
-  assert.equal(t.$('[aria-label="Hair colour"]').inert, false);
+  assert.equal(t.$('[aria-label="Hair color"]').inert, false);
   await t.pick('[name="glasses"]');
   t.type('#office-brief', 'Keep it short.');
   await t.submit();
@@ -381,7 +387,7 @@ test('a change that somebody made first keeps the form open and reads the office
   assert.deepEqual([t.state.commands[1].operation, t.state.commands[1].payload, t.state.modal], ['office.team.update', { teamId: 't2', name: 'Launch' }, null]);
 });
 
-test('the office’s logo changes at once and its colour with Save', async () => {
+test('the office’s logo changes at once and its color with Save', async () => {
   const t = await opened();
   await t.press('[data-office-action="menu"]'); t.menu('Office settings').fn();
   assert.equal(t.text('.office-sign-mark'), 'A');
@@ -392,7 +398,7 @@ test('the office’s logo changes at once and its colour with Save', async () =>
   await choose({ name: 'logo.png', size: 2000 });
   assert.equal(t.state.requests.includes('PUT p1 logo.png'), true);
   assert.equal(t.$('.office-sign-mark img').getAttribute('src'), '/logo.png');
-  assert.equal(t.$('[name="accent"][value="#6a62c9"]').checked, true, 'the colour somebody picked stays');
+  assert.equal(t.$('[name="accent"][value="#6a62c9"]').checked, true, 'the color somebody picked stays');
   await t.press('[data-office-do="remove-logo"]');
   assert.equal(t.$('.office-sign-mark img'), null);
   await t.submit();

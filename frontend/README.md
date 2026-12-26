@@ -9,6 +9,7 @@ src/        ES modules for app setup, auth, data and features
 views/      The view layer: the app.js shell and the feature modules in app/
 styles/     CSS and grain texture
 icons/      Favicons and app icons
+models/     The office's 3D people and furniture, made by ../tools/office3d/
 vendor/     Browser libraries, licenses and audit records
 tests/      Unit tests mirroring src/ and views/; support/ has the jsdom harness
             (dom.cjs) and helpers that need no DOM (helpers.cjs)
@@ -17,7 +18,7 @@ tests/      Unit tests mirroring src/ and views/; support/ has the jsdom harness
 ## Where new code goes
 
 A new page or feature goes in `src/features/<name>/` with its markup, as
-Knowledge does. Change `views/` only for the pages it already draws. Other
+Knowledge and the Office do. Change `views/` only for the pages it already draws. Other
 application logic goes in `src/` as ES modules with JSDoc types. Whole-app
 browser journeys live in [`../e2e/journeys/`](../e2e/README.md).
 
@@ -119,7 +120,7 @@ New code imports a module instead of adding one.
 | `OneloopRuntime` | `boot.js` | The view bridge's server-backed functions, the server clock, and the API, commands and live updates |
 | `Recovery` | `boot.js` | Connection, conflict and unsaved-input handling |
 | `ONELOOP_BUILD` | `boot.js` | The server's version |
-| `OneloopCollaboration`, `OneloopKnowledge` | their controllers in `src/features/` | Comments, the Inbox and live updates; Knowledge |
+| `OneloopCollaboration`, `OneloopKnowledge`, `OneloopOffice` | their controllers in `src/features/` | Comments, the Inbox and live updates; Knowledge; the Office |
 | `Theme` | `views/theme.js` | The color theme |
 
 ## Design

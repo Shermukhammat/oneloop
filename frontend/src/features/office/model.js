@@ -114,7 +114,7 @@ export function officeState({ name, office, live, seats, logo }) {
   }
   return {
     brand: { name, accent: office.accent, logo },
-    // the first room has the office's own colour, every other one its lead's
+    // the first room has the office's own color, every other one its lead's
     teams: office.teams.map(({ id, name: title }, i) => ({ id, name: title, ...(i ? { accent: leadOf(office, id)?.color } : {}) })),
     people, tasks, columns: COLUMNS.map(column => ({ ...column })),
   };

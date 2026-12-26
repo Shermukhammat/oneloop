@@ -1,8 +1,8 @@
 """The office's furniture, built from soft-edged boxes, turned shapes and swept tubes.
 
-Every piece stands at its own origin on the floor and faces -Y, like the people. The colour's alpha
-says who paints it: 1 keeps the colour given here, 0.5 is for the person at that desk and 0.25 for the
-office, so the page multiplies those two with a colour of its own.
+Every piece stands at its own origin on the floor and faces -Y, like the people. The color's alpha
+says who paints it: 1 keeps the color given here, 0.5 is for the person at that desk and 0.25 for the
+office, so the page multiplies those two with a color of its own.
 """
 
 import bmesh
@@ -403,7 +403,7 @@ def books():
 
 
 def tablet():
-    """The designer's drawing tablet and colour chips."""
+    """The designer's drawing tablet and color chips."""
     p = Piece("desk_tablet", False)
     z = 0.600
     p.slab(0.30, 0.205, 0.010, (0.375, -0.360, z + 0.005), COAL, 0.014, 0.003, rot=(0, 0, -0.10))

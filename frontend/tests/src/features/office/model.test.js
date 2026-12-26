@@ -30,10 +30,10 @@ test('an agent works on the task of their step, else on theirs in progress', () 
   assert.equal(taskOf(office({ tasks: [{ ...own.tasks[1], assigneeIds: ['a1'] }] }), QUIET, robin), undefined, 'a lead’s own step says it');
 });
 
-test('the 3D office gets the people, the colours and the tasks of the teams', () => {
+test('the 3D office gets the people, the colors and the tasks of the teams', () => {
   const own = office(), state = officeState({ name: 'Aurora Shop', office: own, live: live(), seats: seatAgents(own.agents), logo: null });
   assert.deepEqual(state.brand, { name: 'Aurora Shop', accent: '#4c8f7a', logo: null });
-  assert.deepEqual(state.teams, [{ id: 't1', name: 'Product' }, { id: 't2', name: 'Marketing', accent: '#d8574f' }], 'the first room has the office’s colour, the second its lead’s');
+  assert.deepEqual(state.teams, [{ id: 't1', name: 'Product' }, { id: 't2', name: 'Marketing', accent: '#d8574f' }], 'the first room has the office’s color, the second its lead’s');
   assert.deepEqual(state.people.map(({ id, seat, doing, about }) => [id, seat, doing, about]), [['a1', 0, 'read', 'plan.md'], ['a2', 1, 'write', 'Page.jsx'], ['a3', 2, 'idle', ''], ['a4', 0, 'idle', ''], ['a5', 1, 'idle', '']]);
   assert.deepEqual(state.people[1].look, { topColor: '#4f8fe0', hair: 'bob' });
   assert.deepEqual(state.tasks.map(({ id, team, agent, by }) => [id, team, agent, by]), [['k1', 't1', 'a3', 'a3'], ['k2', 't1', 'a2', null], ['k3', 't1', null, 'a1']], 'a person’s own task stays on the Board');

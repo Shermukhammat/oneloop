@@ -23,7 +23,7 @@ export const ICONS = Object.freeze({
   close: icon('<path d="m4 4 8 8M12 4l-8 8"/>', 14),
 });
 
-/** A coloured mark with an agent's letters. @param {{name:string,color:string}} agent */
+/** A colored mark with an agent's letters. @param {{name:string,color:string}} agent */
 export const faceHtml = ({ name, color }, size = '') => `<span class="office-face${size ? ` is-${size}` : ''}" style="background:${esc(color)};color:${onColor(color)}" aria-hidden="true">${esc(initials(name))}</span>`;
 export const MODEL_NAMES = Object.freeze(Object.fromEntries(MODELS.map(({ value, name }) => [value, name])));
 

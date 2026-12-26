@@ -26,7 +26,7 @@ test('new agents get looks of their own, and a look by chance is always one the 
   }
 });
 
-test('an agent without a look always gets the same one, in their colour', () => {
+test('an agent without a look always gets the same one, in their color', () => {
   const agent = { id: '01a2', color: '#c2608f', look: {} };
   assert.deepEqual(lookOf(agent), lookOf({ ...agent }));
   assert.equal(lookOf(agent).topColor, '#c2608f');

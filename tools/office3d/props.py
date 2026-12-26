@@ -56,7 +56,7 @@ def mug():
 
 
 def _paper(p, middle, right, up, w=0.25, h=0.165):
-    """A task card: paper with a coloured edge and two lines of writing."""
+    """A task card: paper with a colored edge and two lines of writing."""
     front = np.cross(right, up)
     rot = _turn(right, front * -1, up)
     p.box((w, 0.005, h), middle, WHITE, 0.0015, rot, 1)

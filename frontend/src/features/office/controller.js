@@ -145,13 +145,24 @@ export function createOfficePage({
   /** Who stands close to somebody that walks inside. @type {string|null} */
   let near = null;
   const time = () => (documentObject.documentElement.dataset.theme === 'dark' ? 'night' : 'day');
+  /** Whether this browser draws in 3D. The context goes back at once, because a page has only a few. */
+  function draws() {
+    const context = documentObject.createElement('canvas').getContext('webgl2');
+    context?.getExtension?.('WEBGL_lose_context')?.loseContext();
+    return !!context;
+  }
+  /** Loads something that draws in 3D, unless this browser can't. @template T @param {() => Promise<T>} load3d */
+  async function whenDrawn(load3d) {
+    if (!draws()) throw new Error('This browser has no 3D graphics.');
+    return load3d();
+  }
 
   async function openScene() {
     if (scene || opening || flat || !present) return;
     const own = ++turn, container = part('view');
     opening = true;
     try {
-      const { createScene } = await loadScene();
+      const { createScene } = await whenDrawn(loadScene);
       if (own !== turn) return;
       const made = await createScene(container, {
         models: MODELS, theme: time(), calm: calm.matches, onWalk: walked, onNear(id) { near = id; paintMeet(); },
@@ -190,8 +201,7 @@ export function createOfficePage({
   /** Goes on with the list alone. */
   function stayFlat() {
     restScene(); flat = true; root.classList.add('is-flat');
-    const works = !!documentObject.createElement('canvas').getContext('webgl2');
-    setTrustedHTML(part('opening'), works
+    setTrustedHTML(part('opening'), draws()
       ? emptyHtml({ title: 'The 3D office didn’t open', text: 'The list shows what everybody does.', control: '<button type="button" class="btn" data-office-action="again">Try again</button>' })
       : emptyHtml({ title: 'No 3D in this browser', text: 'Its 3D graphics (WebGL) are turned off. The list shows what everybody does.' }));
   }
@@ -466,7 +476,7 @@ export function createOfficePage({
     edit: id => openDialog(`agent:${id}`), add: id => openDialog(`agent-new:${id}`), connect: () => openDialog('connect'), open: () => openDialog('open'),
     again() { restScene(); void openScene(); }, reload() { if (here) here.error = null; paint(); void load(); },
   };
-  const dialogs = createOfficeDialogs({ runtime, recovery, app, place: () => here, load, report, toast, projectName, models: MODELS, loadPortrait, documentObject, windowObject, setTimer, clearTimer });
+  const dialogs = createOfficeDialogs({ runtime, recovery, app, place: () => here, load, report, toast, projectName, models: MODELS, loadPortrait: () => whenDrawn(loadPortrait), documentObject, windowObject, setTimer, clearTimer });
 
   /** Whether something lies over the page, which then has the keys. */
   const covered = () => !!documentObject.querySelector('#overlay-root > .menu,#overlay-root > .modal-wrap,.pop,.confirmation-layer,.file-overlay');

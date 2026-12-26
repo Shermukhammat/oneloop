@@ -114,11 +114,11 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
         ${field('office-role', 'Role', `<input class="ctl" id="office-role" name="role" maxlength="${LIMITS.role}" required autocomplete="off" value="${esc(values.role)}" placeholder="Web developer">`)}</div>
         ${agent?.lead ? '<p class="hint office-lead-note">The lead is the Claude Code chat itself, with the model you pick there.</p>' : `${group('Work', chips('kind', KINDS.filter(({ value }) => value !== 'lead'), values.kind === 'lead' ? 'other' : values.kind))}${group('Model', chips('model', MODELS, values.model))}`}
         ${field('office-brief', 'Instructions', `<textarea class="ctl" id="office-brief" name="brief" maxlength="${LIMITS.brief}" rows="3" placeholder="What ${agent?.lead ? 'the team' : 'this agent'} should always keep in mind">${esc(values.brief)}</textarea>`, { optional: true })}
-        ${group('Colour', swatches('color', COLORS, color))}
+        ${group('Color', swatches('color', COLORS, color))}
       </div>
       <div class="office-dress">
         <div class="office-portrait" data-office-portrait aria-hidden="true"></div>
-        ${stepper('hair', 'Hair', nameOf(HAIRS, look.hair))}${swatches('hairColor', HAIR_CHOICES, look.hairColor ?? HAIR_COLORS[0], { label: 'Hair colour' })}
+        ${stepper('hair', 'Hair', nameOf(HAIRS, look.hair))}${swatches('hairColor', HAIR_CHOICES, look.hairColor ?? HAIR_COLORS[0], { label: 'Hair color' })}
         ${stepper('top', 'Clothes', nameOf(TOPS, look.top))}${swatches('skin', SKIN_CHOICES, look.skin ?? SKINS[1], { label: 'Skin' })}
         <div class="office-chips" role="group" aria-label="More">${EXTRAS.map(({ value, name }) => `<label><input type="checkbox" name="${value}"${look[/** @type {'beard'|'glasses'|'headphones'} */ (value)] ? ' checked' : ''}><span>${name}</span></label>`).join('')}</div>
         <button type="button" class="btn quiet" data-office-do="shuffle">${ICONS.shuffle} Shuffle</button>
@@ -131,7 +131,7 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     const accent = draft?.values.accent ?? ACCENTS[0].value, custom = !ACCENTS.some(({ value }) => value === accent);
     return ['<h2>Office settings</h2>', `<div class="office-sign" data-office-sign>${signHtml()}</div>
       <div class="office-logo-actions" data-office-logo>${logoHtml()}</div>
-      ${group('Colour', swatches('accent', ACCENTS, accent, { more: `<label data-tip="Your own"><input type="radio" name="accent" value="${esc(accent)}" aria-label="Your own colour"${custom ? ' checked' : ''}><span class="office-own-colour"${custom ? ` style="background:${esc(accent)}"` : ''}><input type="color" name="own" value="${esc(accent)}" aria-label="Pick a colour"></span></label>` }))}
+      ${group('Color', swatches('accent', ACCENTS, accent, { more: `<label data-tip="Your own"><input type="radio" name="accent" value="${esc(accent)}" aria-label="Your own color"${custom ? ' checked' : ''}><span class="office-own-color"${custom ? ` style="background:${esc(accent)}"` : ''}><input type="color" name="own" value="${esc(accent)}" aria-label="Pick a color"></span></label>` }))}
       ${actions('Save')}`];
   }
   const logoHtml = () => `<label class="btn">${office()?.logoUrl ? 'Change logo' : 'Upload logo'}<input class="sr-only" type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>${office()?.logoUrl ? '<button type="button" class="btn quiet" data-office-do="remove-logo">Remove logo</button>' : ''}`;
@@ -186,7 +186,7 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     if (done) toast(done);
   }
   const missing = (/** @type {string} */ name, /** @type {string} */ message) => { app()?.fieldError?.(form, name, message); };
-  /** A look without what follows from the agent's colour, as the server keeps it. @param {Look} look */
+  /** A look without what follows from the agent's color, as the server keeps it. @param {Look} look */
   const kept = look => Object.fromEntries(Object.entries(look).filter(([, value]) => value !== undefined && value !== false));
 
   function submit() {
@@ -242,15 +242,15 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
   }
   function dress() {
     if (!draft || !form) return;
-    const colours = /** @type {HTMLElement|null} */ (form.querySelector('[aria-label="Hair colour"]'));
-    if (colours) colours.inert = draft.look.hair === 'scarf' && !draft.look.beard;
+    const colors = /** @type {HTMLElement|null} */ (form.querySelector('[aria-label="Hair color"]'));
+    if (colors) colors.inert = draft.look.hair === 'scarf' && !draft.look.beard;
     portrait?.set({ topColor: draft.color, ...kept(draft.look) });
   }
 
   function changed(/** @type {any} */ input) {
     if (!form || !draft) return;
     if (input.name === 'logo') { if (input.files?.[0]) void upload(input.files[0]); return; }
-    // a colour of one's own is picked in the browser's window, which belongs to the last swatch
+    // a color of one's own is picked in the browser's window, which belongs to the last swatch
     if (input.name === 'own') { const radio = input.closest('label').querySelector('[type="radio"]'); radio.value = input.value; radio.checked = true; input.parentElement.style.background = input.value; }
     const before = JSON.stringify([draft.look, draft.color]);
     read();

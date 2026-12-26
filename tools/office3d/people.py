@@ -1,6 +1,6 @@
 """The office people: one skeleton, soft body parts and wardrobe, all from signed distances.
 
-Region numbers travel in the vertex colour's green channel, so the page paints a person's skin,
+Region numbers travel in the vertex color's green channel, so the page paints a person's skin,
 hair and clothes itself; red holds ambient occlusion.
 """
 

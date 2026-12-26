@@ -117,7 +117,7 @@ export function createBaker(renderer) {
     return last;
   }
 
-  /** Fills a target with one number; the clear colour can't go above 1. */
+  /** Fills a target with one number; the clear color can't go above 1. */
   function clear(/** @type {WebGLRenderTarget} */ target, /** @type {number} */ value) {
     const gl = /** @type {WebGL2RenderingContext} */ (renderer.getContext());
     renderer.setRenderTarget(target); renderer.clear();

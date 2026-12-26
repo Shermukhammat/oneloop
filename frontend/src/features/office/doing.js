@@ -1,6 +1,6 @@
 // @ts-check
 
-/** What an agent can be doing: the words, the icon and the state colour. The name tags and the team list share them. */
+/** What an agent can be doing: the words, the icon and the state color. The name tags and the team list share them. */
 
 /** @typedef {import('./actor.js').Doing} Doing */
 /** @typedef {'work'|'rest'|'wait'|'ask'|'fail'} Tone */

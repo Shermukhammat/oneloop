@@ -25,7 +25,7 @@ export const COLORS = Object.freeze([
   { value: '#4f8fe0', name: 'Blue' }, { value: '#8f7be0', name: 'Violet' }, { value: '#3f9e78', name: 'Green' }, { value: '#e2a33b', name: 'Amber' }, { value: '#d8574f', name: 'Red' },
   { value: '#c2608f', name: 'Pink' }, { value: '#3f8fae', name: 'Teal' }, { value: '#7f8b3f', name: 'Olive' }, { value: '#a8744a', name: 'Brown' }, { value: '#5f6b7d', name: 'Slate' },
 ]);
-/** What an office's own colour can be, beside any other. @type {readonly Choice[]} */
+/** What an office's own color can be, beside any other. @type {readonly Choice[]} */
 export const ACCENTS = Object.freeze([
   { value: '#4c8f7a', name: 'Green' }, { value: '#3f7fc4', name: 'Blue' }, { value: '#6a62c9', name: 'Violet' }, { value: '#b9527f', name: 'Pink' }, { value: '#c8553d', name: 'Red' },
   { value: '#c98a2b', name: 'Amber' }, { value: '#2f8f9d', name: 'Teal' }, { value: '#4a5568', name: 'Slate' },
@@ -43,7 +43,7 @@ const LOOKS = Object.freeze([
 /** Hair that a beard goes with. */
 const BEARDED = Object.freeze(['short', 'side', 'crop', 'curly', 'doppi', 'none']);
 
-/** The look and the colour of an agent who comes after `count` others. @param {number} count */
+/** The look and the color of an agent who comes after `count` others. @param {number} count */
 export const newLook = (count) => ({ look: { ...LOOKS[count % LOOKS.length] }, color: COLORS[count % 8].value });
 
 /** Another look, by chance. @param {() => number} [random] @returns {Look} */
@@ -55,7 +55,7 @@ export function anyLook(random = Math.random) {
   };
 }
 
-/** An agent as the office draws them: whoever has no look yet gets one of their own, always the same, and their clothes have their colour. @param {{id:string,color:string,look?:Look|null}} agent @returns {Look} */
+/** An agent as the office draws them: whoever has no look yet gets one of their own, always the same, and their clothes have their color. @param {{id:string,color:string,look?:Look|null}} agent @returns {Look} */
 export function lookOf({ id, color, look }) {
   const own = look && Object.keys(look).length ? look : LOOKS[[...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7) % LOOKS.length];
   return { topColor: color, ...own };
@@ -69,7 +69,7 @@ export function initials(name) {
   return letter(words[0]) + (words.length > 1 ? letter(words[words.length - 1]) : '');
 }
 
-/** Text that reads well on a colour: light on dark ones and dark on light ones. @param {string} hex such as `#4f8fe0` */
+/** Text that reads well on a color: light on dark ones and dark on light ones. @param {string} hex such as `#4f8fe0` */
 export function onColor(hex) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#1f2329' : '#ffffff';

@@ -109,7 +109,7 @@ export function createWalls({ kit, plan, accent, gather, keep, labels }) {
       }
       return shape;
     };
-    // the two side walls take a breath of the office's own colour
+    // the two side walls take a breath of the office's own color
     const paint = across ? '#faf7f1' : tint(accent, 0.93, 0.26), more = across ? THICK : 0, body = keep(new ExtrudeGeometry(sheet(-more, length + more), { depth: THICK - 0.002, bevelEnabled: false }).translate(0, 0, -THICK));
     const thick = new Mesh(body, shell);
     const face = new Mesh(keep(uvOnWall(new ShapeGeometry(sheet(0, length)), length, height)), clipped(new MeshLambertMaterial({ color: paint, emissive: paint, emissiveIntensity: GLOW.day })));

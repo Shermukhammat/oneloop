@@ -39,7 +39,7 @@
       { "title": "Video for the front page", "to": "Dani", "status": "in_progress" },
       { "title": "Delivery prices by region", "to": "Theo", "status": "in_review" },
       { "title": "Which pages people leave", "to": "Remi", "status": "in_review" },
-      { "title": "Colours for the dark mode", "to": "Nadia", "status": "done" },
+      { "title": "Colors for the dark mode", "to": "Nadia", "status": "done" },
       { "title": "Check payments on small phones", "to": "Ada", "status": "done" },
       { "title": "Welcome email", "to": "Lou", "status": "done" }
     ]
