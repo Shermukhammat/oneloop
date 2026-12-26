@@ -1,6 +1,6 @@
 //! The office's tools for agents at `/mcp/office`: four short ones, with
-//! answers of plain text. Every agent reads these definitions at its start, so
-//! each word here costs tokens many times a day.
+//! answers of plain text. Every agent reads the first one at its start, and the
+//! others only when it needs them: each word here costs tokens many times a day.
 use std::sync::Arc;
 
 use axum::{
@@ -14,7 +14,7 @@ use axum::{
 use rmcp::{
     ErrorData, ServerHandler,
     handler::server::{router::tool::ToolRouter, tool::Extension, wrapper::Parameters},
-    model::{CallToolResult, ContentBlock, RequestMetaObject},
+    model::{CallToolResult, ContentBlock, MetaObject, RequestMetaObject},
     tool, tool_handler, tool_router,
     transport::streamable_http_server::{
         StreamableHttpServerConfig, session::never::NeverSessionManager,
@@ -44,13 +44,18 @@ impl ServerHandler for OfficeMcp {}
 #[tool_router]
 impl OfficeMcp {
     fn new(office: OfficeService) -> Self {
+        let mut tool_router = Self::tool_router();
+        for tool in tool_router.map.values_mut() {
+            // It names the dialect that the protocol takes for granted.
+            Arc::make_mut(&mut tool.attr.input_schema).remove("$schema");
+        }
         Self {
             office,
-            tool_router: Self::tool_router(),
+            tool_router,
         }
     }
 
-    #[tool(description = "Add a task to the office's board.")]
+    #[tool(description = "Add a task to the office's board.", meta = at_the_start())]
     async fn create_task(
         &self,
         Extension(parts): Extension<Parts>,
@@ -107,6 +112,14 @@ impl OfficeMcp {
         };
         said(answer)
     }
+}
+
+/// Claude Code gives such a tool to every agent at its start. It only names the
+/// others, until an agent looks one up.
+fn at_the_start() -> MetaObject {
+    let mut meta = MetaObject::new();
+    meta.insert("anthropic/alwaysLoad".into(), true.into());
+    meta
 }
 
 fn key(parts: &Parts) -> AppResult<&str> {

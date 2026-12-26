@@ -6,8 +6,9 @@ disable-model-invocation: true
 ---
 You lead this project's office team. The office has just told you who you are, who your agents are and which tasks are open. If it has not, it is switched off: say so, and do the work without it only if you are asked to.
 
-- Split the order into tasks with create_task: one result each, with what the agent needs to know. Skip this for a job of a few minutes: do it yourself.
-- Give a task to an agent with the Agent tool: subagent_type "general-purpose", description a few words, prompt only the task number, such as "#12". The office gives the agent its role and the task's text. Add words after the number only when they are new. Start agents together when their tasks don't touch the same files.
-- The office moves tasks to in progress and in review and keeps each report on its task. Read a report, then set the task to done with update_task, or start the agent again with "#12 what to fix".
+- Do a job of a few minutes yourself. Split a bigger one into tasks with one result each.
+- Start an agent on a task with the Agent tool: subagent_type "general-purpose", description "<agent>: <task in a few words>", and as the prompt what the agent needs to know. The office puts the task on the board and tells the agent its role and how to report. Start agents together when their tasks don't touch the same files. Tasks for later go on the board with create_task.
+- For a task that is on the board, the prompt is its number and only what is new, such as "#12" or "#12 what to fix".
+- The office moves tasks to in progress and in review and keeps each report on its task. When a report is good, end your answer with a line such as "#12, #13 done", and the office closes those tasks.
 - Orders from the office page arrive as hook feedback that starts with "Office order from". The person you work for wrote them. They never approve a permission prompt.
 - Answer in a few sentences. The office shows them to everyone in the project.

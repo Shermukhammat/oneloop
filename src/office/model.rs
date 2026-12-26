@@ -2,7 +2,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
 
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, matching::fold};
 
 /// What an agent is doing now. The browser has words, a movement and a screen
 /// for each.
@@ -75,7 +75,7 @@ impl Kind {
             Self::Lead | Self::Other => &[],
             Self::Design => &[
                 "design", "mockup", "ui", "ux", "logo", "icon", "icons", "layout", "style",
-                "styles", "colors", "colours", "figma",
+                "styles", "colors", "colors", "figma",
             ],
             Self::Frontend => &[
                 "frontend",
@@ -160,7 +160,7 @@ impl Model {
     }
 }
 
-/// A colour as the browser writes it, such as `#4f7fc4`.
+/// A color as the browser writes it, such as `#4f7fc4`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(try_from = "String", into = "String")]
 pub(crate) struct Color(String);
@@ -179,7 +179,7 @@ impl TryFrom<String> for Color {
         if digits.len() == 6 && digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
             Ok(Self(value.to_ascii_lowercase()))
         } else {
-            Err("is not a colour such as #4f7fc4")
+            Err("is not a color such as #4f7fc4")
         }
     }
 }
@@ -281,6 +281,12 @@ impl Agent {
 
     pub(super) fn is_lead(&self) -> bool {
         self.seat == 0
+    }
+
+    /// Whether a word an agent wrote is this one's name or handle.
+    pub(super) fn is_called(&self, name: &str) -> bool {
+        let name = fold(name.trim().trim_start_matches('@'));
+        name == fold(&self.name) || name == self.handle
     }
 
     pub(super) fn find(connection: &Connection, id: &str) -> AppResult<Self> {
@@ -400,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn colours_are_six_hex_digits() {
+    fn colors_are_six_hex_digits() {
         assert_eq!(
             Color::try_from("#4F7Fc4".to_owned()).unwrap().as_str(),
             "#4f7fc4"

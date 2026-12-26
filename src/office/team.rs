@@ -46,7 +46,7 @@ const RESERVED_HANDLES: [&str; 6] = [
 ];
 /// Where a project's first tasks go when it has no track yet.
 const FIRST_TRACK: &str = "Work";
-/// The colours of agents who were given none, in turn.
+/// The colors of agents who were given none, in turn.
 const COLORS: [&str; 8] = [
     "#4f8fe0", "#8f7be0", "#3f9e78", "#e2a33b", "#d8574f", "#c2608f", "#3f8fae", "#7f8b3f",
 ];

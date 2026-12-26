@@ -18,6 +18,7 @@ use super::{
     orders::{self, HANDOUT_MAX, MESSAGE_MAX, Said, say},
     runs::{self, Run, Task, Usage, Wanted},
     team,
+    tools::{NewStatus, set_status},
 };
 use crate::{AppResult, auth::token_hash, clock::unix_now, domain::TaskStatus, matching::fold};
 
@@ -35,6 +36,8 @@ const HELPERS: [&str; 5] = [
 const LEADS_SECONDS: i64 = 30 * 60;
 /// Open tasks a new lead reads about. The rest are only counted.
 const BRIEF_TASKS: i64 = 15;
+/// Tasks that one answer can finish.
+const DONE_MAX: usize = 40;
 
 /// One report of Claude Code. Only the parts the office uses are read, and
 /// parts that may change their shape stay raw.
@@ -622,7 +625,7 @@ impl Desk<'_> {
                 .unwrap_or_default()
                 .trim()
         };
-        let wanted = Wanted {
+        let mut wanted = Wanted {
             subagent_type: part("subagent_type"),
             name: part("name"),
             description: part("description"),
@@ -647,30 +650,34 @@ impl Desk<'_> {
             return Ok(None);
         }
         let team_id = &caller.agent.team_id;
-        let project_id = self.link.project_id.clone();
-        if self.chat.team_id.is_none() {
-            // A plain chat leaves the board alone: the agent only shows.
-            let agent = runs::choose(self.tx, &project_id, team_id, None, wanted)?;
-            self.sets_to_work(call_id, &caller, agent, None)?;
-            return Ok(None);
+        let agents = Agent::all(self.tx, &self.link.project_id)?;
+        if let Some((agent, work)) = runs::leading_name(&agents, wanted.description) {
+            wanted.subagent_type = &agent.handle;
+            wanted.description = work;
         }
-        let planned = self.attempt("give the agent a task", || {
-            self.plan_work(&caller.agent, wanted)
-        })?;
+        // A plain chat leaves the board alone: the agent only shows.
+        let planned = match self.chat.team_id {
+            Some(_) => self.attempt("give the agent a task", || {
+                self.plan_work(&caller.agent, &agents, wanted)
+            })?,
+            None => None,
+        };
         let Some((agent, task, notes)) = planned else {
-            let agent = runs::choose(self.tx, &project_id, team_id, None, wanted)?;
+            let agent = runs::choose(self.tx, &agents, team_id, None, wanted)?;
             self.sets_to_work(call_id, &caller, agent, None)?;
             return Ok(None);
         };
         let project: String = self.tx.query_row(
             "SELECT name FROM projects WHERE id=?1",
-            [&project_id],
+            [&self.link.project_id],
             |row| row.get(0),
         )?;
         let prompt = runs::prompt_for(self.tx, &project, &agent, &task, &notes)?;
         let mut input = input.clone();
         input.insert("prompt".into(), prompt.into());
-        let label = clean_line(&format!("{}: {}", agent.name, task.title), 80);
+        // The lead reads it again with the report, and so learns the number.
+        let label = format!("{}: #{} {}", agent.name, task.number, task.title);
+        let label = clean_line(&label, 80);
         input.insert("description".into(), label.into());
         if let Some(model) = &agent.model {
             input.insert("model".into(), model.clone().into());
@@ -686,23 +693,26 @@ impl Desk<'_> {
     /// Finds or makes the task that a lead starts an agent for, gives it to
     /// the agent and moves it to In progress. The lead's extra words come
     /// back as notes.
-    fn plan_work(&self, caller: &Agent, wanted: Wanted<'_>) -> AppResult<(Agent, Task, String)> {
+    fn plan_work(
+        &self,
+        caller: &Agent,
+        agents: &[Agent],
+        wanted: Wanted<'_>,
+    ) -> AppResult<(Agent, Task, String)> {
         let (tx, now, project_id) = (self.tx, self.now, &self.link.project_id);
         let prefix = runs::task_prefix(tx, project_id)?;
-        let numbered = [wanted.prompt, wanted.description]
-            .into_iter()
-            .find_map(|text| runs::leading_number(text, &prefix));
-        let found = match numbered {
-            Some((number, notes)) => {
-                Task::numbered(tx, project_id, number)?.map(|task| (task, notes))
-            }
-            None => {
-                Task::titled(tx, project_id, wanted.description)?.map(|task| (task, wanted.prompt))
-            }
+        let number = |text| runs::leading_number(text, &prefix);
+        let (found, notes) = match (number(wanted.prompt), number(wanted.description)) {
+            (Some((number, notes)), _) => (Task::numbered(tx, project_id, number)?, notes),
+            (None, Some((number, _))) => (Task::numbered(tx, project_id, number)?, wanted.prompt),
+            (None, None) => (
+                Task::titled(tx, project_id, wanted.description)?,
+                wanted.prompt,
+            ),
         };
         let lead = self.link.actor(caller);
         let (mut task, notes) = match found {
-            Some((task, notes)) => (task, clean(notes, MESSAGE_MAX)),
+            Some(task) => (task, clean(notes, MESSAGE_MAX)),
             None => {
                 let title = [wanted.description, wanted.prompt, "Work"]
                     .into_iter()
@@ -713,7 +723,7 @@ impl Desk<'_> {
                 (task, String::new())
             }
         };
-        let agent = runs::choose(tx, project_id, &caller.team_id, Some(&task), wanted)?;
+        let agent = runs::choose(tx, agents, &caller.team_id, Some(&task), wanted)?;
         runs::assign(tx, &lead, &mut task, &agent.id, now)?;
         let actor = self.link.actor(&agent);
         runs::move_to(tx, &actor, &mut task, TaskStatus::InProgress, now)?;
@@ -850,13 +860,15 @@ impl Desk<'_> {
         }
     }
 
-    /// The chat has answered, for everyone in the office to read.
+    /// The chat has answered, for everyone in the office to read. The tasks
+    /// that a lead calls done in its answer move there, without another turn.
     fn stopped(&mut self, event: &HookEvent) -> AppResult<()> {
         self.forget_lost(event)?;
         let answer = event.last_assistant_message.as_deref().unwrap_or_default();
         if let (Some(team_id), Some(lead)) = (&self.chat.team_id, &self.lead) {
             let body = clean(answer, MESSAGE_MAX);
             let lead_id = lead.agent.id.clone();
+            self.finish_named(&lead.agent, answer)?;
             if !crate::text::is_blank(&body) {
                 say(
                     self.tx,
@@ -877,6 +889,21 @@ impl Desk<'_> {
             }
         }
         self.turn_ends()
+    }
+
+    fn finish_named(&self, lead: &Agent, answer: &str) -> AppResult<()> {
+        let (tx, project_id) = (self.tx, &self.link.project_id);
+        let actor = self.link.actor(lead);
+        let numbers = runs::called_done(answer, &runs::task_prefix(tx, project_id)?);
+        for number in numbers.into_iter().take(DONE_MAX) {
+            self.attempt("finish a task", || {
+                if let Some(mut task) = Task::numbered(tx, project_id, number)? {
+                    set_status(tx, &actor, &mut task, NewStatus::Done, "", self.now)?;
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
     }
 
     /// The chat's turn is over, also when the person stopped it: the lead waits

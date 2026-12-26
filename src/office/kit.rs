@@ -109,7 +109,6 @@ fn mcp(base_url: &str) -> Value {
         "type": "http",
         "url": format!("{base_url}/mcp/office"),
         "headersHelper": "cat \"${CLAUDE_PROJECT_DIR:-.}/.claude/office/headers.json\"",
-        "alwaysLoad": true,
     }}})
 }
 

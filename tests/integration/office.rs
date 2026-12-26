@@ -9,7 +9,10 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
-use oneloop::Db;
+use oneloop::{
+    Db,
+    auth::{AccountUpdate, revoke_user_access},
+};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -533,7 +536,7 @@ async fn teams_and_agents_change_and_hand_their_work_on() {
     );
     assert_eq!(
         changed["color"], ben["color"],
-        "a form without a colour keeps it"
+        "a form without a color keeps it"
     );
     assert_eq!(changed["revision"], 2);
 
@@ -693,6 +696,97 @@ async fn a_folder_connects_with_a_command_that_works_once() {
 }
 
 #[tokio::test]
+async fn a_folder_ends_for_good_with_its_persons_access() {
+    let instance = Instance::with_office().await;
+    let refused = async |key: &str| {
+        let body = json!({"session":"s1","waiter":"1.1"}).to_string();
+        let (status, _) = instance
+            .folder("POST", "/api/office/wait", Some(key), body)
+            .await;
+        status == StatusCode::UNAUTHORIZED
+    };
+
+    // Mia leaves the project while her agents work, and comes back.
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    chat.prompt("/office Fix the API server").await;
+    let work = json!({"description":"Fix the API server","prompt":"It is slow."});
+    chat.starts("toolu_1", work).await;
+    let (_, unused) = instance
+        .send("mia", "POST", &format!("{OFFICE}/connections"), None)
+        .await;
+    let member = json!({"projectId":"p1","userId":"mia"});
+    instance
+        .ok("dave", "membership.remove", member, Some(1))
+        .await;
+    let member = json!({"projectId":"p1","userId":"mia","manageRoadmap":true,"manageBoard":true});
+    instance.ok("dave", "membership.add", member, None).await;
+    assert!(refused(&key).await);
+    let unused = unused["command"].as_str().unwrap();
+    let unused = unused
+        .split(ORIGIN)
+        .nth(1)
+        .unwrap()
+        .trim_end_matches(" | sh");
+    let (status, _) = instance.folder("POST", unused, None, String::new()).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let page = instance.page().await;
+    assert_eq!(page["connections"], json!([]));
+    assert_eq!(find(&page["teams"], "name", "Product")["chat"], Value::Null);
+    let working: i64 = query_one(
+        &instance.db,
+        "SELECT COUNT(*) FROM office_runs WHERE ended_at IS NULL",
+        [],
+    )
+    .await;
+    assert_eq!(working, 0);
+    let live = instance.browser("ann", "GET", &format!("{OFFICE}/live"));
+    let live = live.body(Body::empty()).unwrap();
+    let live = instance.app.clone().oneshot(live).await.unwrap();
+    let state = live.into_body().frame().await.unwrap().unwrap();
+    let state = state.into_data().unwrap();
+    let state = std::str::from_utf8(&state).unwrap();
+    assert!(state.contains(r#"{"people":{},"teams":{}}"#), "{state}");
+
+    // Dave opens the project only as an administrator, and stops being one for
+    // a while.
+    let key = instance.connect("dave").await;
+    let admin = support::add_user(&instance.db, "admin", true).await;
+    let revision: i64 = query_one(
+        &instance.db,
+        "SELECT revision FROM users WHERE id='dave'",
+        [],
+    )
+    .await;
+    for (is_admin, expected_revision) in [(false, revision), (true, revision + 1)] {
+        let update = AccountUpdate {
+            display_name: "Dave".into(),
+            is_admin,
+            is_active: true,
+            expected_revision,
+        };
+        support::auth_service(&instance.db)
+            .update_account(&admin.actor, "dave", update)
+            .await
+            .unwrap();
+    }
+    assert!(refused(&key).await);
+
+    // A new password, and an account that is turned off, end every access.
+    let key = instance.connect("mia").await;
+    instance
+        .db
+        .transaction(|tx| revoke_user_access(tx, "mia", 1))
+        .await
+        .unwrap();
+    assert!(refused(&key).await);
+}
+
+#[tokio::test]
 async fn a_leading_chat_runs_its_agents_on_the_board() {
     let instance = Instance::with_office().await;
     let key = instance.connect("mia").await;
@@ -753,7 +847,7 @@ async fn a_leading_chat_runs_its_agents_on_the_board() {
     );
     assert!(prompt.contains("From your lead: use euros"), "{prompt}");
     assert!(prompt.contains("starts with #2"), "{prompt}");
-    assert_eq!(given["description"], "Lea: Pricing API");
+    assert_eq!(given["description"], "Lea: #2 Pricing API");
     assert_eq!(given["model"], "haiku", "the agent's own model");
     assert_eq!(given["subagent_type"], "general-purpose");
     assert_eq!(given["custom"], 7, "fields the office doesn't know stay");
@@ -920,6 +1014,81 @@ async fn a_leading_chat_runs_its_agents_on_the_board() {
 }
 
 #[tokio::test]
+async fn a_lead_starts_agents_and_finishes_tasks_without_a_tool() {
+    let instance = Instance::with_office().await;
+    let key = instance.connect("mia").await;
+    let chat = Chat {
+        instance: &instance,
+        key: &key,
+        session: "s1",
+    };
+    chat.prompt("/office Build the pricing page").await;
+
+    // The name before the work decides, whoever else the words fit or name.
+    let input = json!({"description":"ben: Pricing API","prompt":"Three plans for Lea's server."});
+    let given = chat.starts("toolu_1", input).await;
+    let prompt = given["prompt"].as_str().unwrap();
+    assert!(prompt.starts_with("You are Ben"), "{prompt}");
+    assert!(
+        prompt.contains("Task #2: Pricing API\nThree plans for Lea's server."),
+        "{prompt}"
+    );
+    assert_eq!(
+        given["description"], "Ben: #2 Pricing API",
+        "Claude Code shows it, and names it when the agent has finished"
+    );
+    assert_eq!(
+        instance.task(2).await,
+        (
+            "Pricing API".into(),
+            "in_progress".into(),
+            vec!["Ben".into()]
+        )
+    );
+
+    // The same words while that work goes on are a task of their own.
+    let input = json!({"description":"Lea: Pricing API","prompt":"Write its tests."});
+    let given = chat.starts("toolu_2", input).await;
+    let prompt = given["prompt"].as_str().unwrap();
+    assert!(
+        prompt.contains("Task #3: Pricing API\nWrite its tests."),
+        "{prompt}"
+    );
+    assert_eq!(instance.task(3).await.2, ["Lea"]);
+    for (call, worker, report) in [
+        ("toolu_1", "worker-1", "#2: The API has three plans."),
+        ("toolu_2", "worker-2", "#3: Two new tests pass."),
+    ] {
+        chat.started(call, worker).await;
+        chat.reports(worker, report).await;
+    }
+
+    // A number in the description finds the task too, and gives it to the
+    // agent that is named.
+    let input = json!({"description":"Lea: #2 once more","prompt":"Use euros."});
+    let given = chat.starts("toolu_3", input).await;
+    let prompt = given["prompt"].as_str().unwrap();
+    assert!(prompt.starts_with("You are Lea"), "{prompt}");
+    assert!(prompt.contains("From your lead: Use euros."), "{prompt}");
+    chat.started("toolu_3", "worker-3").await;
+    chat.reports("worker-3", "#2: It uses euros.").await;
+
+    let statuses = || async {
+        [
+            instance.task(1).await.1,
+            instance.task(2).await.1,
+            instance.task(3).await.1,
+        ]
+    };
+    chat.stops("#2 is not done yet. I set #3 done after the tests.", &[])
+        .await;
+    assert_eq!(statuses().await, ["planning", "in_review", "in_review"]);
+    chat.stops("Both parts work.\n\n**#2 and #3 done.** #99 done.", &[])
+        .await;
+    assert_eq!(statuses().await, ["planning", "done", "done"]);
+}
+
+#[tokio::test]
 async fn a_plain_chat_shows_its_work_and_leaves_the_board_alone() {
     let instance = Instance::with_office().await;
     let key = instance.connect("mia").await;
@@ -942,7 +1111,7 @@ async fn a_plain_chat_shows_its_work_and_leaves_the_board_alone() {
     );
     chat.started("toolu_1", "worker-1").await;
     chat.reports("worker-1", "It is a shop.").await;
-    chat.stops("It is a shop.", &[]).await;
+    chat.stops("It is a shop. #1 done", &[]).await;
     assert_eq!(instance.task(1).await.1, "planning");
     let page = instance.page().await;
     assert_eq!(
@@ -1290,9 +1459,17 @@ async fn the_agents_tools_are_few_short_and_kind_about_mistakes() {
     let mut listed = names(&tools);
     listed.sort_unstable();
     assert_eq!(listed, ["create_task", "tasks", "tell", "update_task"]);
-    // Every agent reads them at its start.
-    let size = tools.to_string().len();
-    assert!(size < 3_000, "the tools take {size} bytes");
+    // Every agent reads the one that is always there at its start.
+    let always: Vec<&Value> = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|tool| tool["_meta"]["anthropic/alwaysLoad"] == true)
+        .collect();
+    assert_eq!(always.len(), 1);
+    assert_eq!(always[0]["name"], "create_task");
+    let read = format!("{}{}", always[0]["description"], always[0]["inputSchema"]);
+    assert!(read.len() < 360, "it takes {} bytes: {read}", read.len());
 
     let change = |change: Value| instance.tool(&key, "update_task", change, None);
     assert_eq!(
@@ -1449,6 +1626,33 @@ async fn the_live_stream_tells_who_does_what() {
     assert_eq!(state["people"][lea], Value::Null, "Lea is free");
     chat.hook("SessionEnd", json!({"reason":"clear"})).await;
     assert_eq!(until("\"people\":{}").await["teams"], json!({}));
+}
+
+#[tokio::test]
+async fn a_person_keeps_sixteen_live_streams_and_a_new_one_closes_the_oldest() {
+    let instance = Instance::with_office().await;
+    let mut streams = Vec::new();
+    for _ in 0..17 {
+        let request = instance.browser("ann", "GET", &format!("{OFFICE}/live"));
+        let request = request.body(Body::empty()).unwrap();
+        let stream = instance.app.clone().oneshot(request).await.unwrap();
+        assert_eq!(stream.status(), StatusCode::OK);
+        let mut stream = stream.into_body();
+        stream.frame().await.unwrap().unwrap();
+        streams.push(stream);
+    }
+    let next = async |stream: &mut Body| {
+        let frame = tokio::time::timeout(Duration::from_secs(5), stream.frame()).await;
+        frame.expect("the stream tells something")
+    };
+    assert!(next(&mut streams[0]).await.is_none(), "the oldest closes");
+    let lead = json!({"name":"Ida","role":"support lead","kind":"lead"});
+    let team = json!({"projectId":"p1","team":{"name":"Support","agents":[lead]}});
+    instance.ok("mia", "office.team.add", team, None).await;
+    for stream in &mut streams[1..] {
+        let news = next(stream).await.unwrap().unwrap().into_data().unwrap();
+        assert!(std::str::from_utf8(&news).unwrap().contains("news"));
+    }
 }
 
 #[tokio::test]

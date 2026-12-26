@@ -227,7 +227,7 @@ impl Task {
             .optional()?)
     }
 
-    /// An unfinished task with this title.
+    /// An unfinished task with this title that no agent is at work on.
     pub(super) fn titled(
         connection: &Connection,
         project_id: &str,
@@ -238,6 +238,8 @@ impl Task {
                 "SELECT {} FROM tasks t INDEXED BY tasks_project_status_idx
                  WHERE t.project_id=?1 AND t.deleted_at IS NULL
                  AND t.status IN ('planning','in_progress','in_review') AND t.search_title=?2
+                 AND NOT EXISTS(SELECT 1 FROM office_runs r
+                    WHERE r.task_id=t.id AND r.ended_at IS NULL)
                  ORDER BY t.task_number DESC LIMIT 1",
                 Self::COLUMNS
             ))?
@@ -268,7 +270,7 @@ pub(super) fn leading_number<'a>(text: &'a str, prefix: &str) -> Option<(i64, &'
         .unwrap_or(digits.len());
     let number = digits[..end].parse().ok().filter(|number| *number > 0)?;
     let rest = &digits[end..];
-    // `#12ab` is no task number, such as a colour.
+    // `#12ab` is no task number, such as a color.
     if rest.starts_with(|character: char| character.is_alphanumeric()) {
         return None;
     }
@@ -278,6 +280,44 @@ pub(super) fn leading_number<'a>(text: &'a str, prefix: &str) -> Option<(i64, &'
             .trim_start_matches([':', '.', ',', '-', '–', '—', ')'])
             .trim(),
     ))
+}
+
+/// The tasks that an answer calls done in words of their own, such as
+/// `#12 done` or `#12, #13 done`.
+pub(super) fn called_done(answer: &str, prefix: &str) -> Vec<i64> {
+    let whole = |word| match leading_number(word, prefix) {
+        Some((number, "")) => Some(number),
+        _ => None,
+    };
+    answer
+        .to_lowercase()
+        .split(['\n', '.', '!', ';'])
+        .filter_map(|words| {
+            words
+                .trim_matches(|character: char| {
+                    !character.is_alphanumeric() && !matches!(character, '#' | '?')
+                })
+                .strip_suffix("done")?
+                .split([' ', ',', ':', '&'])
+                .filter(|word| {
+                    !matches!(*word, "" | "task" | "tasks" | "and" | "is" | "are" | "done")
+                })
+                .map(whole)
+                .collect::<Option<Vec<_>>>()
+        })
+        .flatten()
+        .collect()
+}
+
+/// The agent whose name stands before the work, as in `Mina: Pricing page`,
+/// and the work.
+pub(super) fn leading_name<'a, 'b>(
+    agents: &'a [Agent],
+    text: &'b str,
+) -> Option<(&'a Agent, &'b str)> {
+    let (name, work) = text.split_once(':')?;
+    let agent = agents.iter().find(|agent| agent.is_called(name))?;
+    Some((agent, work.trim_start()))
 }
 
 pub(super) fn task_prefix(connection: &Connection, project_id: &str) -> AppResult<String> {
@@ -426,17 +466,17 @@ pub(super) struct Wanted<'a> {
     pub prompt: &'a str,
 }
 
-/// Picks the agent who plays a new subagent: one that is named, the one the
-/// task is assigned to, or else the free agent of the team whose kind of work
-/// fits best. A lead gets work of its own only in a team without others.
+/// Picks the agent who plays a new subagent: the one it is started as, the one
+/// the task is assigned to, one that is named, or else the free agent of the
+/// team whose kind of work fits best. A lead gets work of its own only in a
+/// team without others.
 pub(super) fn choose(
     connection: &Connection,
-    project_id: &str,
+    agents: &[Agent],
     team_id: &str,
     task: Option<&Task>,
     wanted: Wanted<'_>,
 ) -> AppResult<Agent> {
-    let agents = Agent::all(connection, project_id)?;
     let handle = |agent: &&Agent| agent.handle.eq_ignore_ascii_case(wanted.subagent_type);
     if let Some(agent) = agents.iter().find(handle) {
         return Ok(agent.clone());
@@ -474,7 +514,7 @@ pub(super) fn choose(
         "SELECT COUNT(*) FROM office_runs WHERE agent_id=?1 AND ended_at IS NULL",
     )?;
     let mut best: Option<(i64, i64, &Agent)> = None;
-    for agent in &agents {
+    for agent in agents {
         if agent.team_id != team_id || agent.is_lead() {
             continue;
         }
@@ -487,7 +527,11 @@ pub(super) fn choose(
     }
     match best {
         Some((_, _, agent)) => Ok(agent.clone()),
-        None => Agent::lead(connection, project_id, Some(team_id)),
+        None => agents
+            .iter()
+            .find(|agent| agent.team_id == team_id && agent.is_lead())
+            .cloned()
+            .ok_or(AppError::NotFound { resource: "office" }),
     }
 }
 
@@ -595,6 +639,33 @@ mod tests {
             "ʻʻʻʻ",
         ] {
             assert_eq!(leading_number(text, "WEB"), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn an_answer_names_the_tasks_that_are_done() {
+        for (answer, numbers) in [
+            ("The page works.\n\n#12 done", &[12][..]),
+            ("The page works. #12, #13 done.", &[12, 13]),
+            ("**#12 and #13 done**", &[12, 13]),
+            ("- #12 done\n- WEB-013: Done!", &[12, 13]),
+            ("Task #12 is done; #13 done, #14 done", &[12, 13, 14]),
+        ] {
+            assert_eq!(called_done(answer, "WEB"), numbers, "{answer}");
+        }
+        for answer in [
+            "",
+            "Done",
+            "#12",
+            "#12 done?",
+            "#12 is not done",
+            "#12 done after the tests",
+            "I will set #12 done",
+            "Once #12 is done, I start #13",
+            "#12ab done",
+            "APP-12 done",
+        ] {
+            assert!(called_done(answer, "WEB").is_empty(), "{answer}");
         }
     }
 }

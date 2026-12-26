@@ -38,10 +38,8 @@ pub(crate) struct NewTask {
     /// One line: the result wanted.
     pub title: String,
     /// What the agent needs to know to do it.
-    #[serde(default)]
     pub details: Option<String>,
     /// Agent's name.
-    #[serde(default)]
     pub to: Option<String>,
 }
 
@@ -60,13 +58,10 @@ pub(crate) enum NewStatus {
 pub(crate) struct TaskChange {
     /// Such as #12.
     pub task: String,
-    #[serde(default)]
     pub status: Option<NewStatus>,
     /// Agent's name.
-    #[serde(default)]
     pub to: Option<String>,
     /// A comment, or why it is blocked.
-    #[serde(default)]
     pub note: Option<String>,
 }
 
@@ -74,7 +69,6 @@ pub(crate) struct TaskChange {
 #[serde(deny_unknown_fields)]
 pub(crate) struct WhichTask {
     /// Such as #12. Without it: all open tasks.
-    #[serde(default)]
     pub task: Option<String>,
 }
 
@@ -275,10 +269,9 @@ fn lead_of(connection: &Connection, link: &Link) -> AppResult<Agent> {
 /// The agent an answer or an order names, by name or by handle.
 fn agent_named(connection: &Connection, link: &Link, name: &str) -> AppResult<Agent> {
     let agents = Agent::all(connection, &link.project_id)?;
-    let wanted = fold(name.trim().trim_start_matches('@'));
     agents
         .iter()
-        .find(|agent| fold(&agent.name) == wanted || agent.handle == wanted)
+        .find(|agent| agent.is_called(name))
         .cloned()
         .ok_or_else(|| {
             let names: Vec<&str> = agents.iter().map(|agent| agent.name.as_str()).collect();
@@ -311,7 +304,7 @@ fn task_named(connection: &Connection, link: &Link, name: &str) -> AppResult<Tas
         .ok_or_else(|| AppError::validation("task", format!("#{number} is not in this project")))
 }
 
-fn set_status(
+pub(super) fn set_status(
     tx: &Transaction<'_>,
     actor: &crate::auth::Actor,
     task: &mut Task,
