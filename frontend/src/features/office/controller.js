@@ -127,7 +127,7 @@ export function createOfficePage({
     onMoment(moment) {
       if (moment.kind === 'hand') scene?.toss(moment.from, moment.to);
       else if (moment.kind === 'say') scene?.say(moment.who, moment.text);
-      else if (moment.kind === 'visit') scene?.visit(moment.from, moment.to);
+      else if (moment.kind === 'visit') scene?.visit(moment.from, moment.to, moment.text);
       else soon();
     },
   });

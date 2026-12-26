@@ -226,7 +226,7 @@ export function mark(/** @type {CanvasRenderingContext2D} */ g, /** @type {Canva
 }
 
 /**
- * @typedef {{id:string,ref:string,title:string,color:string,initials:string}} WallCard
+ * @typedef {{id:string,title:string,color:string,initials:string}} WallCard
  * @typedef {{title:string,color:string,count:number,cards:WallCard[]}} WallColumn
  */
 

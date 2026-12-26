@@ -22,10 +22,10 @@ export function* freeTime(me, cast, roll) {
   const seen = me.news, wants = roll();
   if (me.place === 'seat') {
     me.fade('seated', 0.5); me.screen.speed = 0;
-    if (!(yield* me.rest(cast.eager ? 1.5 + roll() * 4 : 5 + roll() * 9))) return;
+    if (!(yield* me.rest(5 + roll() * 9))) return;
     me.screen.kind = 'idle';
     if (wants < 0.18) { me.fade('stretch', 0.35); yield* me.rest(3.0); me.fade('seated', 0.35); return; }
-    if (!cast.eager && !(yield* me.rest(4 + roll() * 14))) return;
+    if (!(yield* me.rest(4 + roll() * 14))) return;
   }
   const kind = choose(cast, roll), spot = cast.claim(kind);
   if (!spot) { if (me.place === 'seat') yield* me.rest(4 + roll() * 6); else yield* me.toDesk(); return; }

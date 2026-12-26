@@ -19,7 +19,7 @@ import { createPaths } from './paths.js';
  * @typedef {{id:string,team:string,title:string,status:Status,agent:string|null,by:string|null}} WallTask
  * @typedef {{x:number,z:number,turn:number,walking:boolean,height:number}} Guest the person who walks through the office themselves
  * @typedef {{plan:import('./layout.js').Plan,paths:ReturnType<typeof createPaths>,claim:(kind:keyof import('./layout.js').Breaks) => any,takePad:(actor:any) => boolean,leavePad:(actor:any) => void,glow:(light:number) => void,
- *   clearance:(actor:any) => number,meets:(actor:any) => number|null,taken:(actor:any, spot:{x:number,z:number}) => boolean,standing:(actor:any) => {x:number,z:number}[],circle:ReturnType<typeof createCircle>,table:ReturnType<typeof createTable>,readonly eager:boolean,readonly room:any,readonly calm:boolean}} Stage
+ *   clearance:(actor:any) => number,meets:(actor:any) => number|null,taken:(actor:any, spot:{x:number,z:number}) => boolean,standing:(actor:any) => {x:number,z:number}[],circle:ReturnType<typeof createCircle>,table:ReturnType<typeof createTable>,readonly room:any,readonly calm:boolean}} Stage
  */
 
 export const STATUSES = Object.freeze(/** @type {Status[]} */ (['planning', 'in_progress', 'in_review', 'done']));
@@ -27,10 +27,10 @@ const AT_TABLE = Object.freeze({ alone: 'seated', speak: 'discuss', hear: 'seate
 
 /**
  * @param {{plan:import('./layout.js').Plan,teams:string[],room:any,people:import('./glb.js').Model,propGeometry:(name:string, color:string) => any,propMaterial:any,
- *   drawBoard:(team:number, tasks:WallTask[]) => void,onGlow:(light:number) => void,calm:boolean,eager?:boolean}} options
- *   `teams` are the ids in the order of the plan's rooms, `calm` keeps everybody seated and still, `eager` shortens the time at an idle desk
+ *   drawBoard:(team:number, tasks:WallTask[]) => void,onGlow:(light:number) => void,calm:boolean}} options
+ *   `teams` are the ids in the order of the plan's rooms, `calm` keeps everybody seated and still
  */
-export function createCast({ plan, teams, room, people, propGeometry, propMaterial, drawBoard, onGlow, calm, eager = false }) {
+export function createCast({ plan, teams, room, people, propGeometry, propMaterial, drawBoard, onGlow, calm }) {
   const group = new Group();
   /** @type {Map<string, import('./actor.js').Actor & {member:Member}>} */
   const actors = new Map();
@@ -61,7 +61,7 @@ export function createCast({ plan, teams, room, people, propGeometry, propMateri
   /** @type {Stage} */
   const stage = {
     plan, paths: createPaths(plan), circle: createCircle(roll), table: createTable(plan, ball, roll),
-    get room() { return room; }, get calm() { return calm; }, get eager() { return eager; },
+    get room() { return room; }, get calm() { return calm; },
     claim(kind) {
       const free = spots.filter(item => item.kind === kind && !item.taken), own = free[Math.floor(roll() * free.length)];
       if (!own) return null;

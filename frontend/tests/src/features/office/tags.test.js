@@ -15,7 +15,8 @@ function fixture(/** @type {{id:string,name:string,doing:import('../../../../src
   const { createTags } = importModule(dom, 'src/features/office/tags.js'), tags = createTags(w.document.getElementById('stage'), { onPick: (/** @type {string} */ id) => picked.push(id) });
   tags.set(people); for (const target of tags.layer.children) measure([{ target }]);
   const box = (/** @type {string} */ name) => [...tags.layer.children].find(item => item.querySelector('.office-tag-name').textContent === name);
-  const place = (/** @type {string} */ name) => { const [, x, y] = /translate\((.+)px, (.+)px\)/.exec(box(name).style.transform) ?? []; return { x: Number(x), y: Number(y) }; };
+  /** Where the middle of a tag's lower edge is. */
+  const place = (/** @type {string} */ name) => { const [, x, y] = /^translate\((.+)px, (.+)px\) translate\(-50%, -100%\)$/.exec(box(name).style.transform) ?? []; return { x: Number(x), y: Number(y) }; };
   return { tags, box, place, picked, timers };
 }
 
@@ -46,8 +47,18 @@ test('somebody’s words stay over their head for a while', () => {
 test('tags of people who stand close together never cover each other', () => {
   const { tags, box, place } = fixture(['Robin', 'Mina', 'Theo'].map((name, i) => ({ id: String(i), name, doing: /** @type {const} */ ('write') })));
   const heads = [{ id: '0', x: 200, y: 200, visible: true }, { id: '1', x: 230, y: 195, visible: true }, { id: '2', x: 600, y: 190, visible: true }];
-  tags.follow(heads.map(head => ({ ...head })), 1);
-  assert.deepEqual(place('Robin'), { x: 155, y: 176 }, 'the closest one keeps their place');
-  assert.ok(place('Mina').y <= place('Robin').y - 24, 'the one behind moves up'); assert.deepEqual(place('Theo'), { x: 555, y: 166 });
-  tags.follow([{ ...heads[0], visible: false }], 1); assert.equal(box('Robin').hidden, true);
+  tags.follow(heads.map(head => ({ ...head })), 800, 1);
+  assert.deepEqual(place('Robin'), { x: 200, y: 200 }, 'the closest one keeps their place');
+  assert.ok(place('Mina').y <= place('Robin').y - 24, 'the one behind moves up'); assert.deepEqual(place('Theo'), { x: 600, y: 190 });
+  tags.follow([{ ...heads[0], visible: false }], 800, 1); assert.equal(box('Robin').hidden, true);
+});
+
+test('a tag at the edge of the office stays inside while its point follows the head', () => {
+  const { tags, box, place } = fixture([{ id: 'a', name: 'Robin', doing: 'talk' }]), tail = () => box('Robin').style.getPropertyValue('--tail');
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => { tags.follow([{ id: 'a', x, y, visible: true }], 400, 1); return place('Robin'); };
+  assert.deepEqual([at(200, 100), tail()], [{ x: 200, y: 100 }, '']);
+  assert.deepEqual([at(30, 100), tail()], [{ x: 51, y: 100 }, '-21px']); assert.deepEqual([at(380, 100), tail()], [{ x: 349, y: 100 }, '31px']);
+  assert.deepEqual(at(200, 10), { x: 200, y: 30 }, 'also at the top');
+  assert.deepEqual([at(5, 100), tail()], [{ x: 36, y: 100 }, '-31px'], 'its point never leaves its own edge');
+  assert.deepEqual([at(200, 100), tail()], [{ x: 200, y: 100 }, '0px']);
 });

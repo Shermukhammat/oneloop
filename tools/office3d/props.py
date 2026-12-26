@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Matrix
 
 import motion
-from furniture import COAL, OWN, STEEL, WHITE, Piece
+from furniture import COAL, OWN, WHITE, Piece
 from motion import ARM, JOINT, THUMB, norm
 
 
@@ -89,18 +89,6 @@ def card_up():
     return p.rest()
 
 
-def marker():
-    p = Held("hand_marker", motion.write(0.2))
-    grip = p.wrist + p.along * 0.070 + p.palm * 0.026 + p.thumb * 0.014
-    to = np.array([grip[0] + 0.010, -0.462, grip[2] + 0.018])
-    d = norm(to - grip)
-    p.tube([to - d * 0.128, to - d * 0.022], 0.0085, WHITE, 10)
-    p.tube([to - d * 0.128, to - d * 0.092], 0.0092, COAL, 10, OWN)
-    p.tube([to - d * 0.022, to - d * 0.006], 0.0052, STEEL, 8)
-    p.tube([to - d * 0.006, to], 0.0030, COAL, 6)
-    return p.rest()
-
-
 def phone():
     p = Held("hand_phone", motion.relax(0.0))
     out = norm(p.palm)
@@ -152,4 +140,4 @@ def gamepad():
     return p.rest()
 
 
-ALL = [mug, card, card_up, marker, phone, paddle, gamepad]
+ALL = [mug, card, card_up, phone, paddle, gamepad]

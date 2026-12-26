@@ -14,6 +14,8 @@ import { createView } from './view.js';
 import { createWalk } from './walk.js';
 
 const FRAME = 1 / 30;
+/** The person who walks: the boss. @type {import('./people.js').Look} */
+const BOSS = Object.freeze({ top: 'blazer', topColor: '#b9834a', trimColor: '#f4f1ea', hair: 'side', legsColor: '#30343f' });
 /** The words on the glass of the rooms everybody shares. */
 const ROOMS = Object.freeze({ meeting: 'Meeting', kitchen: 'Kitchen', lounge: 'Lounge', games: 'Games' });
 
@@ -26,23 +28,21 @@ const ROOMS = Object.freeze({ meeting: 'Meeting', kitchen: 'Kitchen', lounge: 'L
 
 /**
  * @param {HTMLElement} container
- * @param {{models:string,theme:'day'|'night',calm?:boolean,still?:boolean,eager?:boolean,look?:import('./people.js').Look,rooms?:Partial<Record<keyof typeof ROOMS, string>>,
- *   onPick?:(id:string|null) => void,onNear?:(id:string|null) => void,onWalk?:(on:boolean) => void}} options
- *   `calm` holds every movement for people who ask for less motion; `still` waits for `advance`; `eager` sends idle people to their breaks sooner;
- *   `look` is the person who walks; `onNear` tells who stands close to them
+ * @param {{models:string,theme:'day'|'night',calm?:boolean,onPick:(id:string|null) => void,onNear:(id:string|null) => void,onWalk:(on:boolean) => void}} options
+ *   `calm` holds every movement for people who ask for less motion; `onNear` tells who stands close to the person who walks
  */
-export async function createScene(container, { models, theme, calm = false, still = false, eager = false, look = {}, rooms = {}, onPick, onNear, onWalk }) {
+export async function createScene(container, { models, theme, calm = false, onPick, onNear, onWalk }) {
   const [people, kit] = await Promise.all([loadModel(`${models}/people.glb`), loadModel(`${models}/office.glb`),
     document.fonts.load(`650 40px ${FACE}`), document.fonts.load(`700 40px ${FACE}`), document.fonts.load(`600 40px ${FACE}`)]);
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: still });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = NeutralToneMapping; renderer.setClearColor(0x000000, 0); renderer.localClippingEnabled = true;
   container.append(canvas);
   const scene = new Scene(), camera = new PerspectiveCamera(24, 1, 1, 90), view = createView(camera);
   const propMaterial = new MeshLambertMaterial({ vertexColors: true });
-  const walk = createWalk({ people, look: { top: 'blazer', topColor: '#b9834a', trimColor: '#f4f1ea', hair: 'side', legsColor: '#30343f', ...look }, camera, onNear(id) { onNear?.(id); } });
+  const walk = createWalk({ people, look: BOSS, camera, onNear });
   scene.add(walk.group);
   /** @type {Map<string, any>} */
   const held = new Map();
@@ -59,7 +59,8 @@ export async function createScene(container, { models, theme, calm = false, stil
   /** How many desks every team has had, so a room never shrinks while the page is open. @type {Map<string, number>} */
   const desks = new Map();
   let built = '', planned = '', time = theme, light = 0, late = false, minute = 0;
-  const tags = createTags(container, { onPick(id) { onPick?.(id); } });
+  // a press on a tag means its person, so the keys stay with the office as after a press on them
+  const tags = createTags(container, { onPick(id) { canvas.focus({ preventScroll: true }); onPick(id); } });
 
   function drawBoard(/** @type {number} */ team, /** @type {import('./cast.js').WallTask[]} */ tasks) {
     const { people: everybody, columns } = /** @type {OfficeState} */ (state);
@@ -67,7 +68,7 @@ export async function createScene(container, { models, theme, calm = false, stil
       const own = tasks.filter(task => task.status === status);
       return { ...columns[i], count: own.length, cards: own.map(task => {
         const who = everybody.find(member => member.id === task.agent);
-        return { id: task.id, ref: '', title: task.title, color: who?.color ?? '#a7adb7', initials: who ? initials(who.name) : '' };
+        return { id: task.id, title: task.title, color: who?.color ?? '#a7adb7', initials: who ? initials(who.name) : '' };
       }) };
     }));
   }
@@ -97,13 +98,13 @@ export async function createScene(container, { models, theme, calm = false, stil
         const team = plan.teams.findIndex(({ first: from, count }) => index >= from && index < from + count), owner = next.people.find(member => member.team === next.teams[team]?.id && member.seat === index - plan.teams[team].first);
         return owner ? { kind: owner.kind, color: owner.color } : null;
       });
-      const labels = plan.rooms.map(item => (item.kind === 'team' ? next.teams[item.team]?.name ?? '' : rooms[item.kind] ?? ROOMS[item.kind]));
+      const labels = plan.rooms.map(item => (item.kind === 'team' ? next.teams[item.team]?.name ?? '' : ROOMS[item.kind]));
       room = createRoom({ renderer, kit, plan, brand: next.brand, teams: next.teams, owners, labels });
       room.setTime(time); room.setClock(new Date()); scene.add(room.group); built = looks;
       if (again) {
         const known = new Set(cast?.actors.keys());
         if (cast) { scene.remove(cast.group); cast.dispose(); }
-        cast = createCast({ plan, teams: next.teams.map(team => team.id), room, people, propGeometry, propMaterial, drawBoard, onGlow(value) { light = value; }, calm, eager });
+        cast = createCast({ plan, teams: next.teams.map(team => team.id), room, people, propGeometry, propMaterial, drawBoard, onGlow(value) { light = value; }, calm });
         scene.add(cast.group);
         cast.setTeam(next.people.filter(member => first || known.has(member.id)), true); cast.setBoard(next.tasks, true);
         view.setSize(plan); walk.setPlace(plan, cast);
@@ -143,16 +144,16 @@ export async function createScene(container, { models, theme, calm = false, stil
   function tap(/** @type {PointerEvent} */ e) {
     const id = find(e), spot = id ? null : floorAt(e), again = e.timeStamp - tapped < 380;
     tapped = e.timeStamp;
-    if (walk.on) { if (id) onPick?.(id); else if (spot) { walk.walkTo(spot); wake(); } return; }
+    if (walk.on) { if (id) onPick(id); else if (spot) { walk.walkTo(spot); wake(); } return; }
     if (again && spot) { const found = roomAt(plan, spot.x, spot.z); if (found) { view.look(found.rect); wake(); return; } }
-    onPick?.(id);
+    onPick(id);
   }
   on(canvas, 'pointerup', lift); on(canvas, 'pointercancel', lift);
   on(canvas, 'contextmenu', (/** @type {Event} */ e) => e.preventDefault());
   on(canvas, 'wheel', (/** @type {WheelEvent} */ e) => { e.preventDefault(); (walk.on ? walk : view).zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0012))); wake(); }, { passive: false });
   on(canvas, 'keydown', (/** @type {KeyboardEvent} */ e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (walk.on && e.code === 'KeyE' && walk.near) { e.preventDefault(); if (!e.repeat) onPick?.(walk.near); return; }
+    if (walk.on && e.code === 'KeyE' && walk.near) { e.preventDefault(); if (!e.repeat) onPick(walk.near); return; }
     if (walk.on ? walk.key(e.code, true) : view.key(e.key)) { e.preventDefault(); wake(); }
   });
   on(canvas, 'keyup', (/** @type {KeyboardEvent} */ e) => { walk.key(e.code, false); });
@@ -196,7 +197,7 @@ export async function createScene(container, { models, theme, calm = false, stil
 
   // ---- time ----
 
-  let last = 0, owed = 0, running = 0, shade = 0, slow = 0, ratio = Math.min(2, devicePixelRatio);
+  let last = 0, owed = 0, running = 0, shade = 0, slow = 0, ratio = Math.min(2, devicePixelRatio), seen = true;
   function step(/** @type {number} */ dt, now = false) {
     if (late && ![...(cast?.actors.keys() ?? [])].some(id => !state?.people.some(member => member.id === id))) setState(/** @type {OfficeState} */ (state));
     cast?.update(dt);
@@ -216,7 +217,7 @@ export async function createScene(container, { models, theme, calm = false, stil
     tags.follow([...(cast?.actors ?? [])].map(([id, actor]) => {
       const away = Math.hypot(actor.x - camera.position.x, actor.z - camera.position.z); project(actor.head(p));
       return { id, x: p.x, y: p.y, visible: actor.solid > 0.6 && away < near && p.z < 1 && p.x > 0 && p.x < width && p.y > 0 && p.y < height + 40 };
-    }), pace);
+    }), width, pace);
   }
   function tick(/** @type {number} */ now) {
     running = requestAnimationFrame(tick);
@@ -230,7 +231,7 @@ export async function createScene(container, { models, theme, calm = false, stil
     // nothing moves by itself while everybody is calm
     if (calm && !walk.on && walk.flight === 0) sleep();
   }
-  const wake = () => { if (!running && !still && !document.hidden) { last = performance.now(); running = requestAnimationFrame(tick); } };
+  const wake = () => { if (!running && seen && !document.hidden) { last = performance.now(); running = requestAnimationFrame(tick); } };
   const sleep = () => { cancelAnimationFrame(running); running = 0; };
   on(document, 'visibilitychange', () => (document.hidden ? sleep() : wake()));
 
@@ -243,17 +244,14 @@ export async function createScene(container, { models, theme, calm = false, stil
     if (cast) { step(0, true); renderer.shadowMap.needsUpdate = true; draw(1); }
   }
   const watcher = new ResizeObserver(resize); watcher.observe(container);
-  const seen = new IntersectionObserver(entries => (entries[entries.length - 1].isIntersecting ? wake() : sleep())); seen.observe(container);
+  const onPage = new IntersectionObserver(entries => { seen = entries[entries.length - 1].isIntersecting; if (seen) wake(); else sleep(); }); onPage.observe(container);
   resize();
 
   return {
-    canvas, renderer, setState, resize, view, walk,
-    get cast() { return cast; }, get room() { return room; }, get plan() { return plan; },
+    canvas, setState, walk,
     toss(/** @type {string} */ from, /** @type {string} */ to) { cast?.toss(from, to); },
-    /** Somebody goes to another desk to talk. @param {string} from @param {string} to @param {{seconds?:number,onStart?:() => void}} [how] */
-    visit(from, to, how) { return cast?.visit(from, to, how) ?? false; },
-    /** People sit down together in the meeting room. @param {string[]} ids @param {{seconds?:number,onStart?:() => void}} [how] */
-    meet(ids, how) { return cast?.meet(ids, how) ?? false; },
+    /** Somebody goes to another person and says something there, or from where they are when one of the two has no time. @param {string} from @param {string} to @param {string} text */
+    visit(from, to, text) { if (!cast?.visit(from, to, { onStart() { tags.say(from, text); } })) tags.say(from, text); },
     /** @param {'day'|'night'} next */
     setTime(next) { time = next; room?.setTime(next); wake(); },
     /** @param {boolean} next */
@@ -273,11 +271,9 @@ export async function createScene(container, { models, theme, calm = false, stil
     /** Looks at one team's room. @param {string} id */
     lookAt(id) { const team = state?.teams.findIndex(item => item.id === id) ?? -1, found = plan?.rooms.find(item => item.kind === 'team' && item.team === team); if (found && !walk.on) { view.look(found.rect); wake(); } },
     /** Walks through the office yourself, or leaves it. @param {boolean} next */
-    setWalk(next) { if (cast && next !== walk.on) { walk.go(next); onWalk?.(next); canvas.focus({ preventScroll: true }); wake(); } },
+    setWalk(next) { if (cast && next !== walk.on) { walk.go(next); onWalk(next); canvas.focus({ preventScroll: true }); wake(); } },
     /** The stick of a touch screen while somebody walks: to the side and back, from -1 to 1. @param {number} x @param {number} y */
     steer(x, y) { walk.stick.x = x; walk.stick.y = y; wake(); },
-    /** Runs the office by hand, for pictures and tests. @param {number} seconds @param {number} [pace] how fast name tags make room for each other */
-    advance(seconds, pace = 1) { for (let t = 0; t < seconds - 1e-6; t += FRAME) step(FRAME); step(0, true); renderer.shadowMap.needsUpdate = true; draw(pace); },
-    dispose() { sleep(); listeners.abort(); watcher.disconnect(); seen.disconnect(); tags.dispose(); cast?.dispose(); room?.dispose(); walk.dispose(); for (const geometry of held.values()) geometry.dispose(); propMaterial.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
+    dispose() { sleep(); listeners.abort(); watcher.disconnect(); onPage.disconnect(); tags.dispose(); cast?.dispose(); room?.dispose(); walk.dispose(); for (const geometry of held.values()) geometry.dispose(); propMaterial.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
 }

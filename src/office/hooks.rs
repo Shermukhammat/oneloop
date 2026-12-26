@@ -14,7 +14,7 @@ use super::{
     OfficeService, act,
     hub::{Effect, LATE_SECONDS, Moment},
     keys::{Link, SEEN_EVERY},
-    model::{Agent, Doing, clean, clean_line, shorten},
+    model::{Agent, Doing, aloud, clean, clean_line},
     orders::{self, HANDOUT_MAX, MESSAGE_MAX, Said, say},
     runs::{self, Run, Task, Usage, Wanted},
     team,
@@ -35,8 +35,6 @@ const HELPERS: [&str; 5] = [
 const LEADS_SECONDS: i64 = 30 * 60;
 /// Open tasks a new lead reads about. The rest are only counted.
 const BRIEF_TASKS: i64 = 15;
-/// The longest speech bubble.
-const SAY_MAX: usize = 140;
 
 /// One report of Claude Code. Only the parts the office uses are read, and
 /// parts that may change their shape stay raw.
@@ -843,7 +841,7 @@ impl Desk<'_> {
     }
 
     fn says(&mut self, agent_id: &str, words: &str) {
-        let text = shorten(&clean_line(words, 1_000), SAY_MAX);
+        let text = aloud(words);
         if !text.is_empty() {
             self.effects.push(Effect::Show(Moment::Say {
                 who: agent_id.to_owned(),

@@ -119,7 +119,7 @@ test('moments play in the 3D office, and news has the office read again', async 
   const t = await opened(), last = () => t.scene().told.at(-1);
   t.tell('moment', { kind: 'hand', from: 'a1', to: 'a2', taskId: 'k2' }); assert.deepEqual(last(), ['toss', 'a1', 'a2']);
   t.tell('moment', { kind: 'say', who: 'a1', text: 'Hello' }); assert.deepEqual(last(), ['say', 'a1', 'Hello']);
-  t.tell('moment', { kind: 'visit', from: 'a1', to: 'a4' }); assert.deepEqual(last(), ['visit', 'a1', 'a4']);
+  t.tell('moment', { kind: 'visit', from: 'a1', to: 'a4', text: 'We open Monday' }); assert.deepEqual(last(), ['visit', 'a1', 'a4', 'We open Monday']);
   t.tell('moment', { kind: 'news' }); t.tell('moment', { kind: 'news' });
   await t.pass(120);
   assert.equal(t.state.requests.length, 2, 'news that comes together is read once');

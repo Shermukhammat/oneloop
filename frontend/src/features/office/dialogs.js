@@ -21,7 +21,7 @@ import { KINDS, LIMITS, MODELS, agentById, ago, kindOf, leadOf, teamById } from 
  * What a dialog holds until it is saved, so a redraw of the page keeps it.
  * @typedef {{
  *   id:string,values:Record<string, string>,recruits:Recruit[],look:Look,color:string,kindPicked:boolean,
- *   setup:{id:string,command:string,expiresAt:number,used?:boolean}|null,failure:string,asked:boolean,known:Set<string>,
+ *   setup:{id:string,command:string,expiresAt:number,used:boolean}|null,failure:string,asked:boolean,known:Set<string>,
  * }} Draft
  */
 
@@ -143,15 +143,16 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
 
   /** @returns {[string, string]} */
   const connectHtml = () => ['<h2>Connect Claude Code</h2>', `<div class="office-connect" data-office-connect>${connectBody()}</div><div class="modal-actions"><button type="button" class="btn" ${UIAction('closeOverlays')}>Done</button></div>`];
+  /** The folder that the command of this dialog connected. */
+  const connected = () => office()?.connections.find(item => item.setupExpiresAt === null && item.personId === me() && !draft?.known.has(item.id));
   function connectBody() {
-    const own = office(), { setup, failure, known } = /** @type {Draft} */ (draft), now = (api.serverNow?.() ?? Date.now()) / 1000;
+    const own = office(), { setup, failure } = /** @type {Draft} */ (draft), now = (api.serverNow?.() ?? Date.now()) / 1000;
     if (!own) return '';
-    const folders = own.connections.filter(item => item.setupExpiresAt === null), fresh = folders.find(item => item.personId === me() && !known.has(item.id)), over = !!setup && (!!setup.used || setup.expiresAt <= now);
-    if (setup && fresh) setup.used = true;
+    const folders = own.connections.filter(item => item.setupExpiresAt === null), fresh = connected(), over = !!setup && (setup.used || setup.expiresAt <= now);
     const time = setup ? formatInstant(setup.expiresAt * 1000, data.timeZone || 'UTC', () => {}).slice(11, 16) : '';
     const command = failure ? `<p class="office-connect-state" data-state="fail">${esc(failure)}</p><button type="button" class="btn" data-office-do="setup">Try again</button>`
       : over ? '<p class="office-connect-state">This command no longer works.</p><button type="button" class="btn" data-office-do="setup">New command</button>'
-        : setup ? `<div class="pw-box office-command"><code class="mono" tabindex="0" aria-label="Command">${esc(setup.command)}</code><button type="button" class="btn" data-office-do="copy">${ICONS.copy} Copy</button></div>` : '<p class="office-connect-state" role="status">Making a command…</p>';
+        : setup ? `<div class="pw-box office-command"><code class="mono" role="textbox" aria-readonly="true" tabindex="0" aria-label="Command">${esc(setup.command)}</code><button type="button" class="btn" data-office-do="copy">${ICONS.copy} Copy</button></div>` : '<p class="office-connect-state" role="status">Making a command…</p>';
     return `<ol class="office-steps">
         <li><b>In a terminal, go to the project’s folder and run this once</b>${fresh ? `<p class="office-connect-state" data-state="done" role="status">${esc(fresh.name)} is connected</p><button type="button" class="btn quiet" data-office-do="setup">Connect another folder</button>` : `${command}<span class="hint">On macOS, Linux or WSL.${setup && !over ? ` The command works until ${esc(time)}.` : ''}</span>${setup && !over ? '<p class="office-connect-state" data-state="wait" role="status">Waiting for the folder…</p>' : ''}`}</li>
         <li><b>Open the folder in Claude Code and type <kbd>/office</kbd> with what you want done</b><span class="hint">In the desktop app or a terminal. That chat becomes the team’s lead.</span></li>
@@ -345,12 +346,14 @@ export function createOfficeDialogs({ runtime, recovery, app, place, load, repor
     if (!own || !id) return;
     own.known = new Set(office()?.connections.filter(item => item.setupExpiresAt === null).map(item => item.id));
     Object.assign(own, { setup: null, failure: '', asked: true }); paintConnect();
-    try { own.setup = await api.request(`/api/projects/${encodeURIComponent(id)}/office/connections`, { method: 'POST' }); } catch (error) { own.failure = /** @type {any} */ (error)?.message || 'The command could not be made.'; }
+    try { own.setup = { ...await api.request(`/api/projects/${encodeURIComponent(id)}/office/connections`, { method: 'POST' }), used: false }; } catch (error) { own.failure = /** @type {any} */ (error)?.message || 'The command could not be made.'; }
     if (draft !== own) return;
     paintConnect(); clearTimer(expiry);
     if (own.setup) expiry = setTimer(paintConnect, Math.max(0, own.setup.expiresAt * 1000 - (api.serverNow?.() ?? Date.now())) + 500);
   }
   function paintConnect() {
+    // a command works once, also when its folder is disconnected again
+    if (draft?.setup && connected()) draft.setup.used = true;
     const box = form?.querySelector('[data-office-connect]'), body = draft?.id === 'connect' && box ? connectBody() : '';
     if (!box || !body || body === drawn) return;
     const held = box.contains(documentObject.activeElement);

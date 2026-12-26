@@ -334,13 +334,6 @@ def monitor():
     return p.finish()
 
 
-def monitor_light():
-    """A strip on the back of a monitor that shows its owner's state."""
-    p = Piece("monitor_light", False)
-    p.box((0.30, 0.008, 0.012), (0, -0.7175, 0.795), WHITE, 0.003, (0.06, 0, 0), mark=OWN)
-    return p.finish()
-
-
 def keyboard():
     p = Piece("keyboard", False)
     z = 0.600
@@ -637,22 +630,6 @@ def water_cooler():
     return p.finish()
 
 
-def whiteboard():
-    p = Piece("whiteboard")
-    for s in (-1, 1):
-        p.box((0.032, 0.036, 1.60), (s * 0.80, 0, 0.84), STEEL, 0.008)
-        p.box((0.040, 0.46, 0.030), (s * 0.80, 0, 0.060), STEEL, 0.010)
-        for y in (-0.20, 0.20):
-            p.lathe([(0, -0.014), (0.026, -0.014), (0.028, 0), (0.026, 0.014), (0, 0.014)], (s * 0.80, y, 0.028), COAL, 14, (0, np.pi / 2, 0))
-    p.box((1.60, 0.030, 1.02), (0, 0, 1.13), SILVER, 0.012)
-    p.box((1.54, 0.034, 0.96), (0, 0, 1.13), WHITE, 0.006)
-    p.box((0.60, 0.060, 0.016), (0, -0.045, 0.605), SILVER, 0.005)
-    for i, c in enumerate((RED, BLUE, COAL)):
-        p.tube([(-0.20 + i * 0.14, -0.050, 0.620), (-0.11 + i * 0.14, -0.050, 0.620)], 0.0070, c)
-    p.screen(1.50, 0.92, (0, -0.0185, 1.13))
-    return p.finish()
-
-
 def task_wall():
     """The frame of the big board; the page draws the real tasks on its face."""
     p = Piece("task_wall", False)
@@ -911,8 +888,8 @@ def planter():
 
 
 ALL = [
-    desk, divider, pm_desk, chair, monitor, monitor_light, keyboard, mouse, lamp, desk_plant, desk_mug, books, tablet, phones, duck, checklist,
-    sofa, coffee_table, rug, floor_lamp, plant_big, plant_snake, shelf, coffee_bar, bar_shelf, water_cooler, whiteboard, task_wall, sign_wall,
+    desk, divider, pm_desk, chair, monitor, keyboard, mouse, lamp, desk_plant, desk_mug, books, tablet, phones, duck, checklist,
+    sofa, coffee_table, rug, floor_lamp, plant_big, plant_snake, shelf, coffee_bar, bar_shelf, water_cooler, task_wall, sign_wall,
     window, clock, clock_hour, clock_minute, pad, pad_ring, bin_,
     meeting_table, tv_stand, table_tennis, arcade, bean_bag, high_table, stool, fridge, daybed, planter,
 ]

@@ -328,6 +328,9 @@ impl Agent {
     }
 }
 
+/// The most characters a speech bubble has.
+const ALOUD_MAX: usize = 140;
+
 /// At most `max` characters of `text`, with an ellipsis for the rest.
 pub(super) fn shorten(text: &str, max: usize) -> String {
     let text = text.trim();
@@ -373,6 +376,11 @@ pub(super) fn clean(text: &str, max: usize) -> String {
 /// `clean` on one line.
 pub(super) fn clean_line(text: &str, max: usize) -> String {
     clean(&text.split_whitespace().collect::<Vec<_>>().join(" "), max)
+}
+
+/// The start of a longer text, as somebody says it in the 3D office.
+pub(super) fn aloud(words: &str) -> String {
+    shorten(&clean_line(words, 1_000), ALOUD_MAX)
 }
 
 #[cfg(test)]

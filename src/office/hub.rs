@@ -44,8 +44,12 @@ pub enum Moment {
     },
     /// An agent says something: an answer or a report, cut to a few words.
     Say { who: String, text: String },
-    /// A lead goes to another team's lead to talk.
-    Visit { from: String, to: String },
+    /// A lead goes to another team's lead and says this there.
+    Visit {
+        from: String,
+        to: String,
+        text: String,
+    },
     /// The teams, connections or messages changed: the page reads them again.
     News,
 }

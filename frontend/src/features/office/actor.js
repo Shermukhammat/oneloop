@@ -86,7 +86,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     news: 0,
     /** 0 is invisible, 1 is all there. */
     solid: 0,
-    height: 1.62, talking: 0, age: 0, walking: false,
+    height: 1.62, age: 0, walking: false,
     /** Somebody or something this person looks at. @type {{x:number,z:number,height?:number}|null} */ gaze: null,
     glance: 0,
     /** Set by a break, for the games it runs. */ playing: '',
@@ -332,7 +332,7 @@ export function createActor({ people, propGeometry, propMaterial, look, seat, in
     group.position.set(me.x, 0, me.z); group.rotation.y = me.turn;
     me.age += dt; if (!cast.calm) blink -= dt; if (blink < -0.13) blink = 1.6 + roll() * 4;
     const asleep = weight('nap');
-    person.setFace(blink < 0 ? 0 : 1 - asleep, (weight('talk') + weight('discuss') * 0.8 + me.talking) * (0.5 + 0.5 * Math.sin(me.age * 14 + seed)), 0.010 * weight('ask') - 0.007 * weight('fail') - 0.003 * weight('think'));
+    person.setFace(blink < 0 ? 0 : 1 - asleep, (weight('talk') + weight('discuss') * 0.8) * (0.5 + 0.5 * Math.sin(me.age * 14 + seed)), 0.010 * weight('ask') - 0.007 * weight('fail') - 0.003 * weight('think'));
     const wish = me.gaze && asleep < 0.1 ? around(Math.atan2(me.gaze.x - me.x, me.gaze.z - me.z) - me.turn) : 0;
     me.glance += ((Math.abs(wish) > 2.2 ? 0 : Math.max(-GLANCE, Math.min(GLANCE, wish))) - me.glance) * Math.min(1, dt * 5);
     person.turnHead(me.glance);

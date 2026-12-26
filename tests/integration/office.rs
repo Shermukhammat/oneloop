@@ -1428,6 +1428,20 @@ async fn the_live_stream_tells_who_does_what() {
         (say["who"].as_str(), say["text"].as_str()),
         (Some(lea), Some("#2: It is fast now."))
     );
+    let words = format!("The shop opens\nMonday. {}", "More. ".repeat(40));
+    let marketing = json!({"team":"marketing","text":words});
+    instance.tool(&key, "tell", marketing, None).await;
+    let kim = instance.agent("Kim").await;
+    let visit = until("\"visit\"").await;
+    assert_eq!(
+        (visit["from"].as_str(), &visit["to"]),
+        (Some(zed), &kim["id"])
+    );
+    let aloud = visit["text"].as_str().unwrap();
+    assert!(
+        aloud.starts_with("The shop opens Monday. More.") && aloud.chars().count() <= 140,
+        "a bubble has the start on one line: {aloud}"
+    );
     chat.hook("StopFailure", json!({"error":"rate_limit"}))
         .await;
     let state = until("rate limit").await;

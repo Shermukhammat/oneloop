@@ -416,31 +416,6 @@ def pin(t):
     )
 
 
-def write(t):
-    """Writes a line on the board, steps back with the eyes, writes the next."""
-    line = keys(t, [(0.0, 0.0), (0.40, 1.0), (0.50, 0.0), (0.90, 1.0)])
-    pen = 1 - keys(t, [(0.0, 0.0), (0.39, 0.0), (0.44, 1.0), (0.50, 0.0), (0.89, 0.0), (0.95, 1.0)])
-    row = keys(t, [(0.0, 0.0), (0.42, 0.0), (0.50, 1.0), (0.92, 1.0)])
-    jitter = np.array([0.010 * wavey(t, 13), 0, 0.014 * wavey(t, 17)]) * pen
-    at = np.array([-0.235 + 0.23 * line, -0.305 + 0.035 * (1 - pen), 1.175 - 0.075 * row]) + jitter
-    b = wavey(t, 2)
-    a = as_hold(pose())["arm.L"]["ik"]
-    return pose(
-        hips=(-0.014 + 0.016 * line, 0, -0.006),
-        hips_rot=(0.02, 0.02, 0.05 * line),
-        spine=(0.02, 0.02, -0.03 + 0.05 * line),
-        chest=(0.0 + 0.008 * b, 0.03, -0.05 + 0.10 * line),
-        neck=(-0.04, 0, -0.05 + 0.10 * line),
-        head=(-0.06 + 0.05 * row, 0.03, -0.14 + 0.20 * line),
-        **{
-            "arm.R": hold(at, (-0.80, 0.25, -0.45), (0.16, -0.76, 0.60), (0.86, 0.26, 0.10), 0.95),
-            "arm.L": hold(a[0] + np.array([0.0, -0.01, 0.015]), a[1], a[2], a[3], 0.4),
-            "foot.L": planted(1, 0.096, 0.012, 0.14),
-            "foot.R": planted(-1, 0.096, -0.010, 0.16),
-        },
-    )
-
-
 def coffee(t):
     sip = keys(t, [(0.0, 0.0), (0.30, 0.0), (0.44, 1.0), (0.58, 1.0), (0.72, 0.0)])
     tip = keys(t, [(0.0, 0.0), (0.42, 0.0), (0.49, 1.0), (0.55, 1.0), (0.62, 0.0)])
@@ -902,7 +877,6 @@ CLIPS = {
     "talk": (talk, 150, True),
     "listen": (listen, 150, True),
     "pin": (pin, 54, False),
-    "write": (write, 150, True),
     "coffee": (coffee, 180, True),
     "wave": (wave, 66, False),
     "cheer": (cheer, 60, False),
@@ -922,7 +896,6 @@ CLIPS = {
     "nap": (nap, 200, True),
     "jog": (jog, JOG_FRAMES, True),
 }
-SPEED = STRIDE * FPS / WALK_FRAMES
 
 
 def sample(name):

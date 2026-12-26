@@ -12,7 +12,7 @@ use super::{
     OfficeService,
     hub::{Effect, Moment, Turn},
     keys::Link,
-    model::{Agent, clean},
+    model::{Agent, aloud, clean},
     team::{Change, office_activity},
     view,
 };
@@ -312,6 +312,7 @@ pub(super) fn tell(
         Effect::Show(Moment::Visit {
             from: from.id.clone(),
             to: to.id.clone(),
+            text: aloud(words),
         }),
         Effect::News,
         Effect::Call,

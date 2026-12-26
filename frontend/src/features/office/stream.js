@@ -3,8 +3,8 @@
 /** What happens in an office now, as the server tells it. The browser opens a stream that broke again; one the server refused opens again here, later each time. */
 
 /**
- * @typedef {{kind:'hand',from:string,to:string,taskId:string}|{kind:'say',who:string,text:string}|{kind:'visit',from:string,to:string}|{kind:'news'}} Moment
- *   a task handed over, words said aloud, a walk to somebody's desk, or something to read again
+ * @typedef {{kind:'hand',from:string,to:string,taskId:string}|{kind:'say',who:string,text:string}|{kind:'visit',from:string,to:string,text:string}|{kind:'news'}} Moment
+ *   a task handed over, words said aloud, a walk to another lead to say something there, or something to read again
  */
 
 const CLOSED = 2, WAITS = [5000, 10_000, 30_000];

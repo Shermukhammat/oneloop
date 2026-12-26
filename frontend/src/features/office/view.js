@@ -56,9 +56,9 @@ export function createView(camera) {
     return fit(box(size.width + 0.3, size.depth + 0.3, (a, b) => (s * a < w || c * b < d ? size.height : 0.1)), turn, rise);
   };
 
-  /** Moves the camera to where the eye is now. @param {number} dt @param {boolean} now_ without a movement */
-  function aim(dt, now_) {
-    const all = whole(eye.turn, eye.rise), near = between((eye.zoom - 1) / 0.7, 0, 1), k = near * near * (3 - 2 * near), blend = now_ ? 1 : Math.min(1, dt * 7);
+  /** Moves the camera to where the eye is now. @param {number} dt @param {boolean} atOnce without a movement */
+  function aim(dt, atOnce) {
+    const all = whole(eye.turn, eye.rise), near = between((eye.zoom - 1) / 0.7, 0, 1), k = near * near * (3 - 2 * near), blend = atOnce ? 1 : Math.min(1, dt * 7);
     const want = { far: eye.zoom <= 1 ? all.far / eye.zoom : all.far * (1 - k) / eye.zoom + base / eye.zoom * k, x: all.x * (1 - k) + (padding.left - padding.right) / width * k, y: all.y * (1 - k) + (padding.bottom - padding.top) / height * k };
     for (const key of /** @type {(keyof typeof now)[]} */ (['far', 'x', 'y'])) now[key] += (want[key] - now[key]) * (now.far ? blend : 1);
     axes(eye.turn, eye.rise);
@@ -85,11 +85,11 @@ export function createView(camera) {
     setPage(w, h, next) { width = w; height = h; padding = next; base = whole(START.turn, START.rise).far; now.far = 0; },
     /** @param {{width:number,depth:number,height:number}} next */
     setSize(next) { size = next; base = whole(START.turn, START.rise).far; limit(); },
-    /** @param {number} dt @param {boolean} [at_once] */
-    step(dt, at_once = false) {
-      const k = at_once ? 1 : Math.min(1, dt * 7);
+    /** @param {number} dt @param {boolean} [atOnce] */
+    step(dt, atOnce = false) {
+      const k = atOnce ? 1 : Math.min(1, dt * 7);
       for (const key of /** @type {(keyof typeof eye)[]} */ (['turn', 'rise', 'zoom', 'x', 'z'])) eye[key] += (goal[key] - eye[key]) * k;
-      aim(dt, at_once);
+      aim(dt, atOnce);
     },
     /** @param {number} dx @param {number} dy @param {boolean} along moves along the floor instead of turning */
     drag(dx, dy, along) { if (along) pan(dx, dy); else { goal.turn -= dx * 0.0052; goal.rise += dy * 0.0044; } limit(); },
