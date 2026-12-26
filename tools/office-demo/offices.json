@@ -1,0 +1,71 @@
+[
+  {
+    "name": "Aurora Shop",
+    "prefix": "SHOP",
+    "accent": "#4c8f7a",
+    "teams": [
+      {
+        "name": "Product",
+        "agents": [
+          { "name": "Robin", "role": "Project manager", "kind": "lead", "look": { "hair": "side", "hairColor": "#3a261d", "skin": "#eabd98", "top": "blazer" } },
+          { "name": "Nadia", "role": "Designer", "kind": "design", "look": { "hair": "long", "hairColor": "#5d3c28", "skin": "#f3cfb3", "top": "shirt" } },
+          { "name": "Mina", "role": "Web developer", "kind": "frontend", "look": { "hair": "bob", "hairColor": "#211a18", "skin": "#dba67c", "top": "hoodie" } },
+          { "name": "Theo", "role": "Server developer", "kind": "backend", "look": { "hair": "crop", "hairColor": "#211a18", "skin": "#a06b45", "top": "tee", "beard": true } },
+          { "name": "Max", "role": "Mobile developer", "kind": "mobile", "look": { "hair": "curly", "hairColor": "#211a18", "skin": "#c68c5f", "top": "hoodie", "headphones": true } },
+          { "name": "Ada", "role": "Tester", "kind": "testing", "look": { "hair": "pony", "hairColor": "#8a5a33", "skin": "#f3cfb3", "top": "tee", "glasses": true } }
+        ]
+      },
+      {
+        "name": "Marketing",
+        "agents": [
+          { "name": "Kim", "role": "Marketing lead", "kind": "lead", "look": { "hair": "bun", "hairColor": "#3a261d", "skin": "#eabd98", "top": "blazer" } },
+          { "name": "Lou", "role": "Writer", "kind": "writing", "look": { "hair": "curly", "hairColor": "#5d3c28", "skin": "#c68c5f", "top": "shirt", "glasses": true } },
+          { "name": "Dani", "role": "Video maker", "kind": "design", "look": { "hair": "short", "hairColor": "#211a18", "skin": "#74492f", "top": "hoodie", "headphones": true } },
+          { "name": "Remi", "role": "Analyst", "kind": "other", "look": { "hair": "scarf", "hairColor": "#211a18", "skin": "#dba67c", "top": "shirt" } },
+          { "name": "Jo", "role": "Customer support", "kind": "other", "look": { "hair": "short", "hairColor": "#c89a5b", "skin": "#f3cfb3", "top": "tee" } }
+        ]
+      }
+    ],
+    "tasks": [
+      { "title": "Gift cards", "to": "Theo", "details": "Customers buy a card and send it by email. The receiver enters its code at checkout." },
+      { "title": "Search on the front page", "to": "Mina", "details": "Show results while somebody types. The first ten are enough." },
+      { "title": "Empty states for the cart and the wish list", "to": "Nadia" },
+      { "title": "Reminders about a full cart", "to": "Max" },
+      { "title": "Poster for the winter sale", "to": "Dani" },
+      { "title": "Answers to common questions", "to": "Jo", "details": "Delivery, returns, payment and gift cards." },
+      { "title": "Product page with large pictures", "to": "Mina", "status": "in_progress", "details": "Three pictures at most, the first one large. The price and the button stay in view." },
+      { "title": "Photos from the camera in the app", "to": "Max", "status": "in_progress" },
+      { "title": "Launch post for the new shop", "to": "Lou", "status": "in_progress", "details": "About 200 words for the blog and a short version for social media." },
+      { "title": "Video for the front page", "to": "Dani", "status": "in_progress" },
+      { "title": "Delivery prices by region", "to": "Theo", "status": "in_review" },
+      { "title": "Which pages people leave", "to": "Remi", "status": "in_review" },
+      { "title": "Colours for the dark mode", "to": "Nadia", "status": "done" },
+      { "title": "Check payments on small phones", "to": "Ada", "status": "done" },
+      { "title": "Welcome email", "to": "Lou", "status": "done" }
+    ]
+  },
+  {
+    "name": "Trail Map",
+    "prefix": "MAP",
+    "accent": "#3f7fc4",
+    "teams": [
+      {
+        "name": "App",
+        "agents": [
+          { "name": "Sasha", "role": "Project manager", "kind": "lead", "look": { "hair": "long", "hairColor": "#c89a5b", "skin": "#f3cfb3", "top": "blazer" } },
+          { "name": "Noor", "role": "Designer", "kind": "design", "look": { "hair": "scarf", "hairColor": "#211a18", "skin": "#c68c5f", "top": "shirt" } },
+          { "name": "Alex", "role": "App developer", "kind": "mobile", "look": { "hair": "short", "hairColor": "#5d3c28", "skin": "#eabd98", "top": "hoodie", "beard": true } },
+          { "name": "Ari", "role": "Tester", "kind": "testing", "look": { "hair": "bun", "hairColor": "#211a18", "skin": "#dba67c", "top": "tee" } }
+        ]
+      }
+    ],
+    "tasks": [
+      { "title": "Maps that work without a network", "to": "Alex", "details": "Somebody picks an area at home and has it in the mountains." },
+      { "title": "Icons for huts, springs and views", "to": "Noor" },
+      { "title": "Record a walk with its height", "to": "Alex", "status": "in_progress" },
+      { "title": "Try the map in bright sun", "to": "Ari", "status": "in_progress" },
+      { "title": "A calmer first page", "to": "Noor", "status": "in_review" },
+      { "title": "Share a walk as a picture", "to": "Alex", "status": "done" }
+    ]
+  }
+]
