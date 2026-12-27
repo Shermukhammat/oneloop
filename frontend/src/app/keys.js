@@ -8,7 +8,9 @@
 /** Whether a finger is what this device is made for, as a phone or a tablet. */
 export const onTouch = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 
-export const onApple = /Mac|iPhone|iPad|iPod/i.test(/** @type {any} */ (navigator).userAgentData?.platform || navigator.platform || '');
+const system = /** @type {any} */ (navigator).userAgentData?.platform || navigator.platform || '';
+export const onApple = /Mac|iPhone|iPad|iPod/i.test(system);
+export const onWindows = /^Win/i.test(system);
 
 /**
  * Whether `event` is Ctrl or Command with `letter` and no other modifier. On a

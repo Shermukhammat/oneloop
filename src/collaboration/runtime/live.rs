@@ -1,5 +1,4 @@
-//! Live-update streams: what one stream sends, and how many streams each
-//! person may keep open.
+//! Live-update streams: what one stream sends.
 
 use sha2::{Digest, Sha256};
 use tokio::{sync::mpsc, time::MissedTickBehavior};
@@ -9,9 +8,6 @@ use crate::auth::{Actor, refresh_actor_connection};
 
 use super::*;
 
-/// Live-update streams one person may keep open, a small share of the
-/// server's connections. A browser tab holds one while it is shown.
-const STREAMS_PER_PERSON: usize = 16;
 /// Events waiting for a slow client. The last place is kept for `Replaced`.
 const QUEUE: usize = 64;
 /// How often an open stream checks that its person may still read.
@@ -28,39 +24,6 @@ pub enum LiveEvent {
     Hint(Arc<SseHint>),
     /// The person opened too many newer streams, so this one closes.
     Replaced,
-}
-
-/// The open live-update streams of each person, oldest first, each with the
-/// token that closes it.
-#[derive(Default)]
-pub(super) struct Streams {
-    opened: u64,
-    open: HashMap<String, VecDeque<(u64, CancellationToken)>>,
-}
-
-/// One person's live-update stream, counted until it is dropped.
-struct LiveStream {
-    runtime: CollaborationRuntime,
-    user_id: String,
-    id: u64,
-    replaced: CancellationToken,
-}
-
-impl Drop for LiveStream {
-    fn drop(&mut self) {
-        let mut streams = self
-            .runtime
-            .inner
-            .streams
-            .lock()
-            .expect("live stream registry lock");
-        if let Some(open) = streams.open.get_mut(&self.user_id) {
-            open.retain(|(id, _)| *id != self.id);
-            if open.is_empty() {
-                streams.open.remove(&self.user_id);
-            }
-        }
-    }
 }
 
 impl CollaborationRuntime {
@@ -92,7 +55,7 @@ impl CollaborationRuntime {
             }
             None => false,
         };
-        let stream = self.open_stream(&actor.user_id);
+        let stream = self.inner.streams.open(&actor.user_id);
         let (sender, receiver) = mpsc::channel(QUEUE);
         let replaced_place = sender
             .clone()
@@ -123,33 +86,6 @@ impl CollaborationRuntime {
             }
         });
         Ok(ReceiverStream::new(receiver))
-    }
-
-    /// Counts a new live-update stream of `user_id`. Beyond
-    /// `STREAMS_PER_PERSON`, the person's oldest stream is told to close;
-    /// browsers reconnect a stream that closes.
-    fn open_stream(&self, user_id: &str) -> LiveStream {
-        let replaced = CancellationToken::new();
-        let mut streams = self
-            .inner
-            .streams
-            .lock()
-            .expect("live stream registry lock");
-        streams.opened += 1;
-        let id = streams.opened;
-        let open = streams.open.entry(user_id.to_owned()).or_default();
-        open.push_back((id, replaced.clone()));
-        while open.len() > STREAMS_PER_PERSON {
-            if let Some((_, oldest)) = open.pop_front() {
-                oldest.cancel();
-            }
-        }
-        LiveStream {
-            runtime: self.clone(),
-            user_id: user_id.to_owned(),
-            id,
-            replaced,
-        }
     }
 
     /// Sends a stream's events until the person may no longer read or the

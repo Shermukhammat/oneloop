@@ -6,6 +6,7 @@ pub(crate) mod domain;
 pub(crate) mod file_response;
 pub(crate) mod files;
 pub(crate) mod knowledge;
+pub(crate) mod office;
 pub(crate) mod security;
 
 pub(crate) mod server;

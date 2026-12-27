@@ -13,8 +13,8 @@ const chronological = (left, right) => left.ts - right.ts || String(left.id ?? '
 // What a live read of an open task reads: the whole projection, or the task,
 // its comments, its activity or its files.
 const READ_ALL = 1, READ_TASK = 2, READ_COMMENTS = 4, READ_ACTIVITY = 8, READ_FILES = 16;
-/** The records whose changes no card, plan, Pool or account screen shows: a task's page and the Knowledge base follow theirs themselves. */
-export const ONLY_ON_THEIR_PAGE = ['comment', 'attachment', 'knowledge_source', 'task_event'];
+/** The records whose changes no card, plan, Pool or account screen shows: a task's page, the Knowledge base and the office follow theirs themselves. */
+export const ONLY_ON_THEIR_PAGE = ['comment', 'attachment', 'knowledge_source', 'office', 'task_event'];
 
 /** The comment or the block reason that a link or a notification leads to. @typedef {{commentId?:string|null,blockId?:string|null}} Target */
 
@@ -433,7 +433,7 @@ export function installCollaborationController({ transport, recovery, eventSourc
       case 'attachment':return READ_FILES|READ_ACTIVITY;
       case 'task':return hint.entityRevision==null?READ_FILES|READ_ACTIVITY:hintIsCovered(hint)?READ_ACTIVITY:READ_TASK|READ_ACTIVITY;
       case 'task_block':return READ_TASK|READ_ACTIVITY;
-      case 'knowledge_source':return 0;
+      case 'knowledge_source':case 'office':return 0;
       // A change that names no record can have changed anything the page shows.
       default:return READ_TASK|READ_COMMENTS|READ_ACTIVITY|READ_FILES;
     }

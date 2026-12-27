@@ -155,7 +155,7 @@ fn eligible_recipients(
     for user_id in requested {
         let allowed: bool = tx.query_row(
             concat!(
-                "SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=?1 AND ",
+                "SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=?1 AND u.is_agent=0 AND ",
                 crate::access::can_read_project!("u", "?2"),
                 ")"
             ),

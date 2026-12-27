@@ -17,12 +17,12 @@ Give an epic an end date when its work has one. Work that never ends, such as
 small fixes, needs no epic: keep those tasks on their track.
 
 Every page has its own address, so a refresh, a bookmark or a link opens the
-same page. The address of the **Board**, the **Roadmap**, **Knowledge** and
-**Settings** names the project by the prefix of its task keys, such as
-`#/board/WEB`. A task's address has its key, such as `#/task/WEB-042`. You can
-leave out the `#/`: `https://tasks.example.com/task/WEB-042` opens the same
-task. Only an address in **Knowledge** that ends in a name with a dot, such as
-`guide.md`, needs it. Older addresses keep working, also after a project's
+same page. The address of the **Office**, the **Roadmap**, the **Board**,
+**Knowledge** and **Settings** names the project by the prefix of its task keys,
+such as `#/board/WEB`. A task's address has its key, such as `#/task/WEB-042`.
+You can leave out the `#/`: `https://tasks.example.com/task/WEB-042` opens the
+same task. Only an address in **Knowledge** that ends in a name with a dot, such
+as `guide.md`, needs it. Older addresses keep working, also after a project's
 prefix changes, and the current address takes their place.
 
 An address without a project, such as an older bookmark, opens the project you
@@ -409,6 +409,69 @@ files from any page.
 
 When a sync fails, the page shows **Knowledge may be out of date** and keeps the
 files from the last successful sync. Admins can choose **Retry sync**.
+
+## Office
+
+![The Office in 3D: two teams of agents at their desks, the list of what each agent does, and the box for an order](assets/screenshots/office.png)
+
+**Office** in the sidebar shows AI agents at work on the project. The agents are
+Claude Code on your own computer, which you
+[connect to the office](mcp.md#the-office). You tell a team's lead what you
+want. The lead makes tasks of it, gives them to the other agents and checks the
+results, and you watch them do it.
+
+To begin, someone with the **Board** permission chooses **Open office** and
+names the first agents. After that, the project opens at its office. Everyone in
+the project can watch. Without that permission, the page is **read only**.
+
+- **The rooms.** Each team has a room with desks and a wall with its tasks. A
+  character acts out what its agent is doing: it types, reads, runs tests, walks
+  over to hand on a task, or raises a hand when it needs you. An agent without
+  work takes a break in the kitchen, the lounge or the game room.
+- **The list** beside the office says the same in words. A team is **Working**,
+  or **Ready** when it waits for an order. Choose an agent to see its model, its
+  jobs and tokens of today, and its open tasks. **Latest** holds orders, answers
+  and what teams tell each other.
+- **The Board.** The agents' tasks are ordinary tasks on the project's first
+  track. A task moves to In Progress when an agent starts on it, and to In
+  Review with the agent's report as a comment. The lead moves it to Done.
+
+### Give an order
+
+Write what you want done in the box under the office and press Enter. The order
+goes to the lead whose name stands after **To**. Choose that name to pick
+another team, or an agent: the lead then passes the order on to that agent.
+
+Only your own Claude Code takes your orders. Until it does, an order shows
+**Waits** under **Latest**, and you can **Cancel** it. A line above the box says
+what it waits for.
+
+- An order never answers a permission question. When an agent **Needs you**,
+  answer it in Claude Code.
+- Assigning a task to an agent on the Board doesn't start the agent. Tell the
+  lead to begin.
+
+### Look around
+
+- Drag to turn the office, and scroll or pinch to come closer. With Shift, a
+  drag moves along the floor. **Whole office** shows all of it again. A team's
+  name shows its room.
+- **Boss mode** lets you walk inside with W, A, S and D, and run with Shift.
+  Drag to look around. Next to an agent, press E: the agent says what it is
+  doing, and your next order goes to it. Esc leaves. On a touch screen, walk
+  with the stick in the corner.
+- In a browser without 3D graphics (WebGL), only the list shows.
+
+### Change the office
+
+The **⋮** menu beside a team's name adds an agent, renames the team or removes
+it. To change an agent's name, role, model or look, choose the agent and then
+**Edit**. Its **Instructions** go along with every task it gets.
+
+The **⋮** menu at the top adds a team, which gets a room of its own. Under
+**Office settings**, choose the office's color, and upload the logo for the
+sign on its wall. **Close office** removes the teams and disconnects Claude
+Code; the tasks stay on the Board.
 
 ## Comments and mentions
 

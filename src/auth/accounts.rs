@@ -234,7 +234,7 @@ impl AuthService {
                 let mut users = connection
                     .prepare(&format!(
                         "SELECT {ACCOUNT_COLUMNS} FROM users
-                         WHERE username>?1 ORDER BY username LIMIT ?2"
+                         WHERE username>?1 AND is_agent=0 ORDER BY username LIMIT ?2"
                     ))?
                     .query_map(
                         rusqlite::params![cursor, (ACCOUNT_PAGE_SIZE + 1) as i64],
@@ -318,7 +318,7 @@ impl AuthService {
                 actor_for_tx.require_admin()?;
                 let existing = tx
                     .query_row(
-                        &format!("SELECT {ACCOUNT_COLUMNS} FROM users WHERE id=?1"),
+                        &format!("SELECT {ACCOUNT_COLUMNS} FROM users WHERE id=?1 AND is_agent=0"),
                         [&user_id],
                         account_from_row,
                     )
@@ -407,7 +407,7 @@ impl AuthService {
                 current.require_admin()?;
                 current.require_recent_auth(unix_now()?)?;
                 let exists: bool = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1)",
+                    "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND is_agent=0)",
                     [&user_id],
                     |row| row.get(0),
                 )?;

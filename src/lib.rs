@@ -21,9 +21,11 @@ mod idempotency;
 mod input;
 pub mod knowledge;
 mod legacy_values;
+mod live_streams;
 mod markdown;
 mod matching;
 pub mod mcp;
+pub mod office;
 mod paging;
 pub mod retention;
 pub mod runtime;
@@ -65,6 +67,7 @@ pub fn application(state: AppState) -> Application {
         .route("/api/commands", post(http::commands::execute))
         .merge(http::files::router())
         .merge(http::knowledge::router())
+        .merge(http::office::router())
         .nest("/api", http::collaboration::router())
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
@@ -97,6 +100,7 @@ pub fn application(state: AppState) -> Application {
         .merge(account)
         .merge(work)
         .merge(previews)
+        .merge(http::office::folder_router(&state))
         .merge(mcp::router(state.clone()))
         .fallback(http::assets::serve)
         .layer(DefaultBodyLimit::max(256 * 1024))

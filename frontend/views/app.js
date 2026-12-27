@@ -27,7 +27,7 @@ import {
 import { mountDescription, sizeDescription, sizeDescriptionEditors } from './app/forms.js';
 import {
   App, D, blockedCount, canBoard, canReadProject, canReadTask, counts, epicById, hasPermission, instanceNow,
-  isAdmin, knowledge, me, pageRefused, poolTotal, project, projectLoaded, recovery, report, runtime, state, taskById,
+  isAdmin, knowledge, me, office, pageRefused, poolTotal, project, projectLoaded, recovery, report, runtime, state, taskById,
   taskTrack, trackById, visibleProjects,
 } from './app/model.js';
 import {
@@ -112,7 +112,7 @@ function renderAuth(mode) {
 }
 
 /** What the title and a page that is still loading call each page. */
-const PAGE_NAMES={board:'Board',roadmap:'Roadmap',knowledge:'Knowledge base',inbox:'Inbox',profile:'Profile',users:'Users',settings:'Settings',storage:'Storage',task:'Task'};
+const PAGE_NAMES={office:'Office',board:'Board',roadmap:'Roadmap',knowledge:'Knowledge base',inbox:'Inbox',profile:'Profile',users:'Users',settings:'Settings',storage:'Storage',task:'Task'};
 function documentTitle() {
   if(!D.session||!me()?.active||me()?.mustChange)return 'oneloop';
   if(recovery.pageError||['forbidden','notfound','no-projects'].includes(state.view))return 'oneloop';
@@ -124,7 +124,7 @@ function documentTitle() {
     return file?`${file} · ${task.id} · oneloop`:`${task.id} · ${task.title} · oneloop`;
   }
   const label=PAGE_NAMES[state.view];if(!label)return 'oneloop';
-  const p=['board','roadmap','knowledge','settings'].includes(state.view)?project():null;
+  const p=['office','board','roadmap','knowledge','settings'].includes(state.view)?project():null;
   return `${file?`${file} · `:''}${label}${p&&canReadProject(p.id)?` · ${p.name}`:''} · oneloop`;
 }
 /** Name the page as its data does now, in the tab's title and in its address. */
@@ -139,6 +139,7 @@ function awaitingServerTask() {
 
 function renderTopbar() {
   if (state.view === 'knowledge') return knowledge.topbar();
+  if (state.view === 'office') return office.topbar();
   // A page that still loads, or failed to, may exist: only the server knows.
   if (state.view === 'notfound') return `<h1>${(awaitingServerTask() || recovery.pageError && recovery.pageError !== '404') && PAGE_NAMES[readAddress(location.hash).page] || 'Page not found'}</h1>`;
   if (state.view === 'no-projects') return '<h1>Projects</h1>';
@@ -169,10 +170,10 @@ function uncoverPage(){if(dialogPaintOwed)render();else renderOverlays();}
 // Keep live metadata current without removing an active control or overlay.
 function refreshBackground(){
   clearTimeout(backgroundRenderTimer);
-  const authorized=D.session&&(!['task','board','roadmap','settings'].includes(state.view)||canReadProject(state.projectId))&&(!recovery.pageError);
+  const authorized=D.session&&(!['task','office','board','roadmap','settings'].includes(state.view)||canReadProject(state.projectId))&&(!recovery.pageError);
   // WebKit may blur an editor without focusing the pressed button. Keep its
   // DOM target alive through pointer release/click, including slow presses.
-  const busy=POP.el||state.modal||state.peek||pendingConfirmation||document.activeElement?.closest('.task-page,.peek,.modal')||pressing;
+  const busy=POP.el||state.modal||state.peek||pendingConfirmation||document.activeElement?.closest('.task-page,.peek,.modal')||pressing||office.walking();
   if(authorized&&busy&&!(state.view==='task'&&!canBoard()&&document.querySelector('.tp-title:not(:disabled):not([readonly])'))){backgroundRenderTimer=setTimeout(refreshBackground,100);return;}
   render();
 }
@@ -233,13 +234,13 @@ function renderOverlays(){
   document.getElementById('app').classList.toggle('side-open',!!state.sideOpen);
   document.querySelector('.switcher-btn')?.setAttribute('aria-expanded',String(!!state.menu?.projectMenu));
   document.querySelector('.me-chip')?.setAttribute('aria-expanded',String(!!state.menu?.version));
-  mountDescription();mountCollaboration();
+  mountDescription();mountCollaboration();office.mountDialog();
   finishRenderMotion(motion,true);stampOverlays();if(state.menu)placeMenu();syncOverlayFocus(focus);
   syncRoadmapAddress();paintedScope=renderScope();
 }
 function renderContent() {
   if(state.view!=='board'||!D.session)cancelBoardSearch();
-  knowledge.beforeRender();
+  knowledge.beforeRender();office.beforeRender();
   const oldModalElement = document.querySelector('#overlay-root > .modal-wrap .modal');
   const oldPeekElement = document.querySelector('#overlay-root > .peek');
   const oldModal = !!oldModalElement, oldPeek = !!oldPeekElement;
@@ -271,7 +272,7 @@ function renderContent() {
   // The empty page keeps its address, so a first project returns to that page.
   if (state.view === 'no-projects' && project()) resolveRoute();
   if (['settings','users','storage'].includes(state.view) && !isAdmin()) state.view = 'forbidden';
-  if(!project()&&['roadmap','board','knowledge','settings'].includes(state.view))state.view='no-projects';
+  if(!project()&&['office','roadmap','board','knowledge','settings'].includes(state.view))state.view='no-projects';
   namePage();
   const c = counts();
   const p = project() || {name:'No projects'};
@@ -280,7 +281,7 @@ function renderContent() {
   // An address can name a project whose tracks, epics and people the route
   // loader still loads; the Board waits for its cards in the same way.
   const loadingProject = ['roadmap','settings'].includes(state.view) && !projectLoaded();
-  const view = state.view==='no-projects' ? `<div class="page-empty"><h2>No projects available</h2><p>${isAdmin()?'Create the first project to start planning work.':'Ask an admin to add you to a project.'}</p>${isAdmin()?`<button class="btn primary" ${UIAction('openModal', 'project')}>Create project</button>`:''}</div>` : error ? recovery.errorHtml(error) : awaitingServerTask() ? '<div class="pending-task-route" role="status" aria-label="Loading task"></div>' : loadingProject ? recovery.errorHtml('loading') : state.view === 'knowledge' ? knowledge.render(state.projectId) : state.view === 'roadmap' ? renderRoadmap() : state.view === 'board' ? renderBoard() : state.view === 'task' ? renderTask() : state.view === 'profile' ? renderProfile() : state.view === 'users' ? renderUsers() : state.view === 'inbox' ? inboxHtml() : state.view === 'storage' ? `<div class="workspace-page storage-page">${storageHtml()}</div>` : renderSettings();
+  const view = state.view==='no-projects' ? `<div class="page-empty"><h2>No projects available</h2><p>${isAdmin()?'Create the first project to start planning work.':'Ask an admin to add you to a project.'}</p>${isAdmin()?`<button class="btn primary" ${UIAction('openModal', 'project')}>Create project</button>`:''}</div>` : error ? recovery.errorHtml(error) : awaitingServerTask() ? '<div class="pending-task-route" role="status" aria-label="Loading task"></div>' : loadingProject ? recovery.errorHtml('loading') : state.view === 'knowledge' ? knowledge.render(state.projectId) : state.view === 'office' ? office.render(state.projectId) : state.view === 'roadmap' ? renderRoadmap() : state.view === 'board' ? renderBoard() : state.view === 'task' ? renderTask() : state.view === 'profile' ? renderProfile() : state.view === 'users' ? renderUsers() : state.view === 'inbox' ? inboxHtml() : state.view === 'storage' ? `<div class="workspace-page storage-page">${storageHtml()}</div>` : renderSettings();
   const appRoot = document.getElementById('app'), shell = document.createElement('template');
   setHTML(shell,`
     <a class="skip-link" href="#main">Skip to content</a>
@@ -290,6 +291,7 @@ function renderContent() {
       <div class="switcher"><button class="switcher-btn btn" ${!project()&&!isAdmin()?'disabled':''} ${UIAction('projectMenu', UIAction.event)} title="${esc(p.name)}" aria-label="Project: ${esc(p.name)}" aria-expanded="${!!state.menu?.projectMenu}" aria-controls="project-switcher-menu">
         <span class="project-identity"><span class="avatar">${esc(p.name[0].toUpperCase())}</span><span class="lbl project-name">${esc(p.name)}</span></span><span class="lbl project-chevron">${I.chev}</span></button></div>
       <div class="nav">
+        <button class="nav-item ${state.view === 'office' ? 'on' : ''}" ${state.view === 'office' ? 'aria-current="page"' : ''} ${UIAction('nav', 'office')} title="Office">${I.office}<span class="lbl">Office</span></button>
         <button class="nav-item ${state.view === 'roadmap' ? 'on' : ''}" ${state.view === 'roadmap' ? 'aria-current="page"' : ''} ${UIAction('nav', 'roadmap')} title="Roadmap">${I.roadmap}<span class="lbl">Roadmap</span></button>
         <button class="nav-item ${state.view === 'board' || state.view === 'task' ? 'on' : ''}" ${state.view === 'board' || state.view === 'task' ? 'aria-current="page"' : ''} ${UIAction('nav', 'board')} title="Board">${I.board}<span class="lbl">Board</span><span class="end lbl mono subtle">${c.open}</span></button>
         <button class="nav-item ${state.view === 'knowledge' ? 'on' : ''}" ${state.view === 'knowledge' ? 'aria-current="page"' : ''} ${UIAction('nav', 'knowledge')} title="Knowledge">${I.knowledge}<span class="lbl">Knowledge</span></button>
@@ -337,10 +339,12 @@ function renderContent() {
   if (state.view === 'task') mountAttachments(state.taskId, newPage);
   if (state.view === 'roadmap' && !error) mountRoadmap();
   knowledge.mount();
+  office.mount();
   finishRenderMotion(renderMotion);
   stampOverlays();
   if (state.menu) placeMenu();
   mountCollaboration();
+  office.mountDialog();
   syncOverlayFocus({ oldModal, oldPeek, oldFocus, oldModalKey, oldPeekKey, oldPanelFocus, newPage });
 }
 
@@ -500,7 +504,7 @@ function switchTo(id){state.projectId=id;state.rmScrollLeft=null;state.peek=null
 function pageAfterSwitch(id){
   if(!['notfound','forbidden'].includes(state.view))return state.view==='task'&&state.projectId!==id?'board':state.view;
   const {page}=readAddress(location.hash);
-  return ['board','roadmap','knowledge'].includes(page)||page==='settings'&&isAdmin()?page:'board';
+  return ['office','board','roadmap','knowledge'].includes(page)||page==='settings'&&isAdmin()?page:'board';
 }
 /** The project to show when the address names none: the one on screen, else the loaded one, else the first. */
 const defaultProject=()=>[state.projectId,D.bootstrapProjectId].find(id=>visibleProjects().some(project=>project.id===id))??visibleProjects()[0]?.id;
@@ -529,9 +533,10 @@ function resolveRoute(address) {
   if(place.page==='knowledge'){
     if(!showProject(knowledge.route(location.hash.replace(/^#\/?/,''),defaultProject())))return;
     state.view='knowledge';
-  }else if(['board','roadmap','settings'].includes(place.page)){
+  }else if(['office','board','roadmap','settings'].includes(place.page)){
     if(!showProject(place.project===null?defaultProject():projectIdOf(place.project,D.projects)))return;
-    state.view=place.page;
+    // An address that names no page opens on the agents at work, in a project that has some.
+    state.view=/^#?\/?$/.test(location.hash)&&project()?.hasOffice?'office':place.page;
     if(place.page==='board')showBoardFilters(place.filters);
     if(place.page==='roadmap'){showRoadmapScale(place.scale);setPeek(place.epicId);}
   }else{state.view=place.page;return;}
@@ -550,7 +555,7 @@ function nameProject(){
 }
 /** The address of a page of the project on screen; the Board's carries its filters, the Roadmap's its scale and open epic. Other pages keep theirs. */
 function addressOf(view){
-  if(!['board','roadmap','settings','knowledge'].includes(view))return ['inbox','profile','users','storage'].includes(view)?`#/${view}`:location.hash;
+  if(!['office','board','roadmap','settings','knowledge'].includes(view))return ['inbox','profile','users','storage'].includes(view)?`#/${view}`:location.hash;
   if(!state.projectId)return `#/${view}`;
   // Knowledge builds its own addresses, which go on to a folder or a file.
   if(view==='knowledge')return knowledge.address();

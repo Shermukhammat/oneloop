@@ -30,8 +30,8 @@ macro_rules! can_read_project {
 }
 pub(crate) use can_read_project;
 
-/// SQL for the people who may be assigned to project `?1`'s tasks, mentioned
-/// in it or reached by `@everyone`: its members whose accounts are active.
+/// SQL for everyone who may be assigned to project `?1`'s tasks or mentioned in
+/// it: its members whose accounts are active, agents included.
 macro_rules! active_members_sql {
     () => {
         "SELECT m.user_id FROM project_memberships m JOIN users u ON u.id=m.user_id
@@ -39,8 +39,7 @@ macro_rules! active_members_sql {
     };
 }
 
-/// Whether the person may be assigned, mentioned or reached by `@everyone`
-/// in the project.
+/// Whether the person or agent may be assigned or mentioned in the project.
 pub(crate) fn is_active_member(conn: &Connection, project: &str, user: &str) -> AppResult<bool> {
     Ok(conn
         .prepare_cached(concat!(
@@ -51,10 +50,10 @@ pub(crate) fn is_active_member(conn: &Connection, project: &str, user: &str) -> 
         .query_row(params![project, user], |row| row.get(0))?)
 }
 
-/// Everyone `@everyone` reaches in the project.
+/// Everyone `@everyone` reaches in the project: its people, not its agents.
 pub(crate) fn active_members(conn: &Connection, project: &str) -> AppResult<BTreeSet<String>> {
     Ok(conn
-        .prepare_cached(active_members_sql!())?
+        .prepare_cached(concat!(active_members_sql!(), " AND u.is_agent=0"))?
         .query_map([project], |row| row.get(0))?
         .collect::<Result<_, _>>()?)
 }

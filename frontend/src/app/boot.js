@@ -18,6 +18,7 @@ import { presentFormError } from './form-feedback.js';
 import { createReadController } from '../data/read-controller.js';
 import { installCollaborationController, ONLY_ON_THEIR_PAGE } from '../features/collaboration/controller.js';
 import { installKnowledgeController } from '../features/knowledge/controller.js';
+import { installOffice } from '../features/office/page.js';
 import { createRecoveryController } from '../features/recovery/controller.js';
 import { createProjectionReload, createSignInLoad, routeScope as scopeOfRoute } from './projection-reload.js';
 import { installTrustedTypes } from './trusted-types.js';
@@ -99,6 +100,7 @@ recovery=createRecoveryController({data,api,gateway,getApp:()=>app,getAuth:()=>a
 globalThis.Recovery=recovery;
 installCollaborationController({transport:runtimeHooks,recovery});
 installKnowledgeController({runtime:runtimeHooks,getApp:()=>app});
+installOffice({runtime:runtimeHooks,recovery,getApp:()=>app});
 
 installTooltips(document);
 installSaveShortcut(document,recovery);

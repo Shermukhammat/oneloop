@@ -69,6 +69,22 @@ pub(super) fn add_membership(
     Ok(Mutation::one(entity, event, "membership", &input.user_id))
 }
 
+/// The office adds and removes its agents, so a project never keeps an agent
+/// that isn't in its office, or the other way round.
+fn refuse_agent(tx: &Transaction<'_>, user_id: &str) -> AppResult<()> {
+    let agent: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM users WHERE id=?1 AND is_agent=1)",
+        [user_id],
+        |row| row.get(0),
+    )?;
+    if agent {
+        return Err(AppError::PreconditionFailed(
+            "agents are managed in the project's office".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn update_membership(
     tx: &Transaction<'_>,
     actor: &Actor,
@@ -77,6 +93,7 @@ pub(super) fn update_membership(
     now: i64,
 ) -> AppResult<Mutation> {
     actor.require_admin()?;
+    refuse_agent(tx, &input.user_id)?;
     let before: (bool, bool, i64) = tx
         .query_row(
             MEMBERSHIP_PERMISSIONS_SQL,
@@ -147,6 +164,7 @@ pub(super) fn remove_membership(
     now: i64,
 ) -> AppResult<Mutation> {
     actor.require_admin()?;
+    refuse_agent(tx, &input.user_id)?;
     let revision: i64 = tx
         .query_row(
             "SELECT revision FROM project_memberships WHERE project_id=?1 AND user_id=?2",

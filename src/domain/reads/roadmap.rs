@@ -178,6 +178,11 @@ pub(super) const EPIC_SUMMARY_SQL: &str = "
            AND t.deleted_at IS NULL AND t.status='done' AND t.completed_at>=?10 AND t.completed_at<?11))
     FROM json_each(?2) e";
 
+/// The first instant of the day that `now` is in, in the instance's timezone.
+pub(crate) fn day_start(timezone: &TimeZone, now: i64) -> AppResult<i64> {
+    local_midnight(timezone, local_date(timezone, now)?)
+}
+
 pub(super) fn local_midnight(timezone: &TimeZone, mut date: Date) -> AppResult<i64> {
     // Midnight gaps and even skipped calendar dates map to the first following
     // representable local instant. Date-only records remain valid in every zone.

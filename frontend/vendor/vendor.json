@@ -409,6 +409,33 @@
       }
     },
     {
+      "directory": "onest",
+      "source": "https://registry.npmjs.org/@fontsource-variable/onest/-/onest-6.0.0.tgz",
+      "integrity": "sha512-C6z7s2ppDb5LswVFjhdGD5tfd39xLfPnLLTKo9fG6ZaLdGjPt7CZde/bfDOFJnHNScr9klWuMW0GwN9bodgw6Q==",
+      "files": {
+        "LICENSE": {
+          "src": "package/LICENSE",
+          "sha256": "071195d8806e226faeee60259c28ca67b458227af5195a73f5cfcab06e3003bc"
+        },
+        "onest-cyrillic-ext.woff2": {
+          "src": "package/files/onest-cyrillic-ext-wght-normal.woff2",
+          "sha256": "1c1ed2f3d83ad6d60dab0ecab8629f6bdb8ec062821908013176638ede5ec1a6"
+        },
+        "onest-cyrillic.woff2": {
+          "src": "package/files/onest-cyrillic-wght-normal.woff2",
+          "sha256": "264bbdbc32eb9e7457aa4b8b6b102e160b42162c5ac144aa392a4936df079f0f"
+        },
+        "onest-latin-ext.woff2": {
+          "src": "package/files/onest-latin-ext-wght-normal.woff2",
+          "sha256": "67164fcd40cc20d990dc627be4226308e01618eb714f86addf88b1f97a753384"
+        },
+        "onest-latin.woff2": {
+          "src": "package/files/onest-latin-wght-normal.woff2",
+          "sha256": "5e32fe94a818094fd1c74d956d93967190065825ffeb840f481c5c3c33607a29"
+        }
+      }
+    },
+    {
       "directory": "pdfjs",
       "source": "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.3.289.tgz",
       "integrity": "sha512-ZHjSVpDa3D6izMq8/04lvkhkATUmL9px6ChPaXc1k6nU2Mrhlg1/7F0bdUqCwUjw3NsPTfPZsMDUU6ZIcRaeQw==",
@@ -1164,6 +1191,26 @@
         "standard_fonts/LiberationSans-Regular.ttf": {
           "src": "package/standard_fonts/LiberationSans-Regular.ttf",
           "sha256": "f8ace1f892b2bd9dc1792ba7f097fa7588f84fed48321480e04de5390828221f"
+        }
+      }
+    },
+    {
+      "directory": "three",
+      "source": "https://registry.npmjs.org/three/-/three-0.188.0.tgz",
+      "integrity": "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==",
+      "type": "module",
+      "files": {
+        "LICENSE": {
+          "src": "package/LICENSE",
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        },
+        "three.core.js": {
+          "src": "package/build/three.core.js",
+          "sha256": "d1b39908842386771ba74ea324af1e0e9778f9c3667a95fb2e4bef07038519a7"
+        },
+        "three.module.js": {
+          "src": "package/build/three.module.js",
+          "sha256": "39285d39d35cc2200d6f702a4ecdd72289ee905fdc47efee823b3b254221e25d"
         }
       }
     }

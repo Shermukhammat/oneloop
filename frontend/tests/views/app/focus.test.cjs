@@ -173,6 +173,18 @@ test('a track menu opened from the keyboard sits at its button', () => {
   assert.equal(menu.style.left,'620px');assert.equal(menu.style.top,'224px');
 });
 
+test('a menu that a page opens sits below its button or above it, runs what is chosen and gives the focus back', () => {
+  const t=boot(),button=t.d.querySelector('.switcher-btn'),chosen=[],menu=()=>t.d.querySelector('#overlay-root > .menu');
+  button.getBoundingClientRect=()=>({x:100,y:300,left:100,top:300,right:160,bottom:330,width:60,height:30});
+  t.w.HTMLElement.prototype.__defineGetter__('offsetHeight',()=>80);
+  const items=[{label:'First',fn:()=>chosen.push('first')},{label:'Second',fn:()=>chosen.push('second')}];
+  button.focus();t.A.menuAt(button,items);
+  assert.deepEqual([menu().style.left,menu().style.top],['100px','336px']);
+  key(t,'Escape');assert.equal(menu(),null);assert.equal(t.d.activeElement,button);
+  t.A.menuAt(button,items,{above:true});assert.equal(menu().style.top,'214px');
+  t.A.menuAction(1);assert.deepEqual(chosen,['second']);assert.equal(t.d.activeElement,button);
+});
+
 test('backing out of a dialog opened from a menu returns focus to the menu button', () => {
   const choose=(t,label)=>{const button=[...t.d.querySelectorAll('#overlay-root > .menu button')].find(item=>item.textContent.trim()===label);t.A.menuAction(JSON.parse(button.dataset.args)[0]);};
   const trackMenu=(t,button)=>t.A.trackMenu({currentTarget:button,clientX:0,clientY:0,stopPropagation(){}},button.closest('.lane').dataset.track);

@@ -354,11 +354,16 @@ Object.assign(App, {
     const targetProject=id&&(type==='epic'?trackById(epicById(id)?.trackId)?.projectId:type==='track'?trackById(id)?.projectId:type==='milestone'?D.milestones.find(m=>m.id===id)?.projectId:['block','unblock','completeBlocked'].includes(type)?taskTrack(taskById(id))?.projectId:null);
     if(targetProject&&!canReadProject(targetProject))return;
     if (['epic', 'milestone', 'track'].includes(type) && !App.require('manage_roadmap')) return;
-    if (type === 'task' && !App.require('manage_board')) return;
+    if (['task', 'office'].includes(type) && !App.require('manage_board')) return;
     if (['project', 'user', 'knowledge'].includes(type) && !isAdmin()) return;
     state.sideOpen = false;
     state.modal = { type, id, epicId, trackId: null }; state.menu = null; if (type === 'pool') state.poolScroll = {}; App.refreshOverlays();
     if(type==='pool')runtime().openPool().catch(report);
+  },
+  /** Open a menu of `items` beside `trigger`: below it, or `above` it. */
+  menuAt(trigger, items, { above = false } = {}) {
+    const r = trigger.getBoundingClientRect();
+    openMenu(items, r.left, above ? r.top : r.bottom + 6, { trigger, above });
   },
   // The action starts from the menu's button, so a dialog it opens returns focus there.
   menuAction(i) { const it = state.menu?.items[i],trigger=state.menu?.trigger;dismissMenu(false);if(trigger?.isConnected)trigger.focus({preventScroll:true});else if(trigger)restoreOpener(rememberOpener(trigger));it?.fn(); },

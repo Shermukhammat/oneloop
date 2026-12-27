@@ -6,11 +6,12 @@ import { projectIdOf, taskAddress } from '../../src/app/address.js';
 
 export const D = window.DATA;
 // What boot.js installs before the views load: Recovery (connection, conflict
-// and unsaved-input handling) and the collaboration and Knowledge controllers
-// from src/features/.
+// and unsaved-input handling) and the collaboration, Knowledge and office
+// controllers from src/features/.
 export const recovery = window.Recovery;
 export const collaborationController = window.OneloopCollaboration;
 export const knowledge = window.OneloopKnowledge;
+export const office = window.OneloopOffice;
 /** The view bridge's server-backed functions, which boot.js installs once the views have loaded. */
 export const runtime = () => window.OneloopRuntime;
 /** Whether the server refused the page: what it shows is gone, or not this person's to see. */

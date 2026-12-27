@@ -4,7 +4,7 @@ use super::ordering::{placed, task_insert_position};
 use super::validation::optional_date;
 use super::*;
 
-pub(super) fn create_task(
+pub(crate) fn create_task(
     tx: &Transaction<'_>,
     actor: &Actor,
     input: TaskCreate,
@@ -95,7 +95,7 @@ pub(super) fn create_task(
     Ok(Mutation::one(entity, event, "task", &id))
 }
 
-pub(super) fn update_task(
+pub(crate) fn update_task(
     tx: &Transaction<'_>,
     actor: &Actor,
     mut input: TaskUpdate,
@@ -310,7 +310,7 @@ pub(super) fn update_task(
     })
 }
 
-pub(super) fn move_task(
+pub(crate) fn move_task(
     tx: &Transaction<'_>,
     actor: &Actor,
     mut input: TaskMove,

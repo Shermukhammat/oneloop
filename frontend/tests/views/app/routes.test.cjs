@@ -7,10 +7,24 @@ const { bootApp, deferred, settle, waitFor } = require('../../support/dom.cjs');
 async function back(t) { const before = t.w.location.href; t.w.history.back(); await waitFor(() => t.w.location.href !== before, 'Back changed the page'); await settle(); }
 
 test('an address from before projects had one gets the project on screen in place', () => {
-  for (const [route, address] of [['', '#/roadmap/BIR'], ['board', '#/board/BIR'], ['roadmap', '#/roadmap/BIR'], ['settings', '#/settings/BIR'], ['knowledge', '#/knowledge/BIR/tree']]) {
+  for (const [route, address] of [['', '#/roadmap/BIR'], ['board', '#/board/BIR'], ['roadmap', '#/roadmap/BIR'], ['settings', '#/settings/BIR'], ['knowledge', '#/knowledge/BIR/tree'], ['office', '#/office/BIR']]) {
     const t = bootApp({ route });
     assert.equal(t.w.location.hash, address, route); assert.equal(t.w.history.length, 1, route);
   }
+});
+
+test('an address that names no page opens the office of a project that has one, and any other address stays where it is', () => {
+  const withOffice = D => { D.projects.find(project => project.id === 'p1').hasOffice = true; };
+  for (const [route, address] of [['', '#/office/BIR'], ['roadmap', '#/roadmap/BIR'], ['roadmap/BIR', '#/roadmap/BIR'], ['board/ONE', '#/board/ONE']]) {
+    const t = bootApp({ route, prepare: withOffice });
+    assert.equal(t.w.location.hash, address, route); assert.equal(t.w.history.length, 1, route);
+  }
+  const t = bootApp({ route: '', prepare: withOffice });
+  assert.equal(t.d.title, 'Office · Birch Grove · oneloop');
+  assert.equal(t.d.querySelector('.nav [aria-current="page"]').textContent, 'Office');
+  assert.equal(t.d.querySelector('.topbar h1').textContent, 'Office', 'the office draws its own bar');
+  t.A.selectProject('p2');
+  assert.equal(t.w.location.hash, '#/office/ONE', 'another project opens on the same page');
 });
 
 /** Give project p1 the prefix `NEW` and keep `BIR` as its earlier one. */
@@ -213,7 +227,7 @@ test('a project switch is a history entry that keeps the page, and is remembered
 });
 
 test('after a sign-out on purpose, the address keeps only the page, so the next person starts from their own project', () => {
-  for (const [route, address] of [['board/p1?search=reader&track=t1', '#/board'], ['task/BIR-079', '#/board'], ['knowledge/p1/tree/guides', '#/knowledge']]) {
+  for (const [route, address] of [['board/p1?search=reader&track=t1', '#/board'], ['task/BIR-079', '#/board'], ['knowledge/p1/tree/guides', '#/knowledge'], ['office/p1', '#/office']]) {
     const t = bootApp({ route });
     // Another tab signed out while this one had a dialog open.
     t.A.openModal('project');
@@ -236,17 +250,19 @@ test('creating a project, or losing the one on screen, takes one history entry, 
   assert.equal(created.d.querySelector('.modal'), null);
   await back(created);
   assert.equal(created.w.location.hash, '#/board/BIR');
-  const lost = bootApp({ route: 'roadmap/ONE' });
-  lost.D.projects.splice(lost.D.projects.findIndex(project => project.id === 'p2'), 1);
-  lost.module('src/features/recovery/controller.js').leaveUnavailableProject(lost.D, lost.A, { projectId: 'p2', view: 'roadmap' }, 'oneloop');
-  assert.equal(lost.w.location.hash, '#/board/BIR'); assert.equal(lost.w.history.length, 2);
-  await back(lost);
-  assert.equal(lost.w.location.hash, '#/roadmap/ONE');
+  for (const view of ['roadmap', 'office']) {
+    const lost = bootApp({ route: `${view}/ONE` });
+    lost.D.projects.splice(lost.D.projects.findIndex(project => project.id === 'p2'), 1);
+    lost.module('src/features/recovery/controller.js').leaveUnavailableProject(lost.D, lost.A, { projectId: 'p2', view }, 'oneloop');
+    assert.equal(lost.w.location.hash, '#/board/BIR'); assert.equal(lost.w.history.length, 2);
+    await back(lost);
+    assert.equal(lost.w.location.hash, `#/${view}/ONE`);
+  }
 });
 
 test('switching projects from Page not found or Access denied opens that kind of page of the project, else its Board', async () => {
   // Robin is a member of p1 only, and no admin.
-  for (const [route, address] of [['board/missing', '#/board/BIR'], ['roadmap/ONE', '#/roadmap/BIR'], ['settings/ONE', '#/board/BIR'], ['task/BIR-999', '#/board/BIR'], ['nonsense', '#/board/BIR']]) {
+  for (const [route, address] of [['board/missing', '#/board/BIR'], ['roadmap/ONE', '#/roadmap/BIR'], ['office/ONE', '#/office/BIR'], ['settings/ONE', '#/board/BIR'], ['task/BIR-999', '#/board/BIR'], ['nonsense', '#/board/BIR']]) {
     const t = bootApp({ route, prepare: D => { D.session.userId = 'robin'; } });
     // A task's page says Page not found once its read does.
     if (route.startsWith('task/')) t.w.Recovery.handleRouteError(new t.w.TestApiError('Not found', { status: 404 }));

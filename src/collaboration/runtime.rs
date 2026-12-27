@@ -1,10 +1,7 @@
 //! `CollaborationRuntime` delivers the outbox after each commit: it creates
 //! Inbox notifications and sends live-update hints to open streams.
 use crate::clock::unix_now;
-use std::{
-    collections::{BTreeSet, HashMap, VecDeque},
-    sync::{Arc, Mutex},
-};
+use std::{collections::BTreeSet, sync::Arc};
 
 use rusqlite::{OptionalExtension, params};
 use serde_json::Value;
@@ -13,10 +10,9 @@ use tokio::{
     task::JoinHandle,
     time::{Duration, sleep},
 };
-use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{AppError, AppResult, Db, access::can_read_project};
+use crate::{AppError, AppResult, Db, access::can_read_project, live_streams::LiveStreams};
 
 use super::{CollaborationService, SseHint};
 
@@ -46,7 +42,7 @@ struct RuntimeInner {
     hints: broadcast::Sender<Arc<SseHint>>,
     authorization: Semaphore,
     shutdown: watch::Sender<bool>,
-    streams: Mutex<live::Streams>,
+    streams: LiveStreams,
 }
 
 impl CollaborationRuntime {
@@ -59,7 +55,7 @@ impl CollaborationRuntime {
                 hints,
                 authorization: Semaphore::new(2),
                 shutdown,
-                streams: Mutex::new(live::Streams::default()),
+                streams: LiveStreams::default(),
             }),
         }
     }

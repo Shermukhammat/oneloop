@@ -1,8 +1,10 @@
 //! The MCP routes: the stateless endpoint at `/mcp` with bearer-token
-//! authentication, the OAuth server and the file transfer routes.
+//! authentication, the OAuth server and the file transfer routes, and the
+//! agents' own small endpoint at `/mcp/office`.
 pub(crate) mod client_metadata;
 mod cors;
 mod oauth;
+mod office;
 mod tools;
 mod transfer;
 
@@ -53,15 +55,16 @@ pub fn router(state: AppState) -> Router<AppState> {
             ))
         })
         .collect::<Vec<_>>();
-    // The handler holds no per-request state, and building its tool router
-    // generates every schema, so each request gets a clone.
-    let handler = OneloopMcp::new(state.clone());
     let config = StreamableHttpServerConfig::default()
         .with_allowed_hosts([host, authority])
         .with_allowed_origins(origins)
         .with_json_response(true)
         .with_legacy_session_mode(false)
         .with_max_request_body_bytes(1024 * 1024);
+    let office = office::router(&state, config.clone());
+    // The handler holds no per-request state, and building its tool router
+    // generates every schema, so each request gets a clone.
+    let handler = OneloopMcp::new(state.clone());
     let service = StreamableHttpService::new(
         move || Ok(handler.clone()),
         Arc::new(NeverSessionManager::default()),
@@ -79,6 +82,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         ));
     oauth::router(&state)
         .merge(transport)
+        .merge(office)
         .merge(transfer::router(&state))
 }
 
@@ -125,7 +129,8 @@ fn unauthorized(state: &AppState, token_presented: bool) -> Response {
     response
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
+/// The token of an `Authorization: Bearer` header.
+pub(crate) fn bearer(headers: &HeaderMap) -> Option<&str> {
     let (scheme, token) = headers
         .get(header::AUTHORIZATION)?
         .to_str()

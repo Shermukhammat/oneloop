@@ -22,7 +22,7 @@ function page(context){
     calls.push({name,args,options:args.at(-1),resolve,reject});
     for(const waiter of waiting.filter(item=>calls.length>=item.count)){waiting.splice(waiting.indexOf(waiter),1);waiter.resolve();}
   });
-  const api={bootstrap:held('bootstrap'),task:held('task'),epicTasks:held('epicTasks'),epicActivity:held('epicActivity'),roadmap:held('roadmap'),roadmapLanes:held('roadmapLanes'),boardView:held('boardView'),board:held('board')};
+  const api={bootstrap:held('bootstrap'),task:held('task'),epicTasks:held('epicTasks'),epicActivity:held('epicActivity'),roadmap:held('roadmap'),roadmapLanes:held('roadmapLanes'),boardView:held('boardView'),board:held('board'),counts:held('counts')};
   const bootstrap=createBootstrapController({api,data}),reads=createReadController({api,data});
   const app={context:()=>context,refresh(){},refreshCounts(){},refreshRoadmap(){},refreshTask(){},namePage(){}};
   const recovery={refreshSucceeded(){},refreshFailed(){},handleRouteError(){}};
@@ -225,6 +225,12 @@ test('a hint that a column was re-spaced reads the Board again, and the cards ta
   t.next('boardView').resolve(board([card('a',1024),card('c',1536),card('b',2048)]));
   assert.equal((await live).stale,false);
   assert.deepEqual(order(),['a','c','b']);
+});
+
+test('on the office page, which follows its agents itself, a live change reads only the counts in the sidebar',async()=>{
+  const t=page({view:'office',projectId:'p1',hash:'#/office/ONE'}),live=t.reload({background:true,projectId:'p1',viewOnly:true,hints:[{entityType:'task',entityId:'one-2'}]});
+  await t.called(1);t.next('counts').resolve({planning:4,in_progress:1,in_review:0,done:2});
+  assert.equal((await live).stale,false);assert.deepEqual(t.calls.map(call=>call.name),['counts'],'no bootstrap and no cards');
 });
 
 test('a checklist hint gives its Board card the new counts with one task read',async()=>{

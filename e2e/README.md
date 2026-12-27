@@ -36,7 +36,7 @@ refuses unknown `ONELOOP_` variables, so a shell that exports it can't run
 ## Layout
 
 - `journeys/` groups tests by what a user does: `startup`, `board`, `roadmap`,
-  `task`, `attachments`, `html-previews`, `pool`, `inbox`, `search`,
+  `task`, `office`, `attachments`, `html-previews`, `pool`, `inbox`, `search`,
   `knowledge`, `administration`, `accessibility`, `dates` and `integrations`
   (MCP and OAuth clients). Tag a journey `{ tag: '@smoke' }` when it guards a
   core path and stays fast.
@@ -46,7 +46,8 @@ refuses unknown `ONELOOP_` variables, so a shell that exports it can't run
   `support/git-server.mjs`: a local HTTPS Git host that runs `git http-backend`
   with a self-signed certificate from `openssl`. The HTML preview journeys also
   use `support/ways-out.mjs`, the ways for a page to reach another site. Add a
-  new one there.
+  new one there. The Office journeys play Claude Code with `support/office.mjs`,
+  which sends what its hooks and its waiter send.
 - `playwright.config.mjs` is the single configuration. Traces, screenshots and
   reports go to `target/e2e-results` and `target/e2e-report`.
 
@@ -100,8 +101,8 @@ refuses unknown `ONELOOP_` variables, so a shell that exports it can't run
 
 `screenshots.mjs` regenerates the images in `docs/src/assets/screenshots/`. It
 seeds a fictional project into `target/screenshots/`, serves it on a port from
-19950 to 19954, captures the Board, Search, the Roadmap and a task page in
-Chromium, and stops the server. Like the journeys, it runs
+19950 to 19954, captures the Board, Search, the Roadmap, a task page, an HTML
+file and the Office in Chromium, and stops the server. Like the journeys, it runs
 `target/debug/oneloop` unless `ONELOOP_TEST_BINARY` is set, so it needs no
 release build. It compresses the images with pngquant and oxipng when they are
 installed.

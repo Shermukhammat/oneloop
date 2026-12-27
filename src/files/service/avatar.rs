@@ -1,8 +1,5 @@
 //! Account avatars use bounded decoding and shared private-file storage.
 
-use std::io::Cursor;
-
-use image::{ImageEncoder, ImageFormat};
 use rusqlite::{OptionalExtension, params};
 use sha2::{Digest, Sha256};
 use tokio::{
@@ -12,8 +9,10 @@ use tokio::{
 use uuid::Uuid;
 
 use super::{
-    ConditionalRead, FileRead, FileService, capacity::require_capacity, decode, etag_matches,
-    file_etag, insert_read_lease, log_cleanup_failure,
+    ConditionalRead, FileRead, FileService,
+    capacity::require_capacity,
+    decode::{self, Fit},
+    etag_matches, file_etag, insert_read_lease, log_cleanup_failure,
 };
 use crate::{
     AppError, AppResult,
@@ -73,7 +72,7 @@ impl FileService {
             .decodes
             .turn_within(AVATAR_DECODE_WAIT)
             .await?
-            .run(move || normalize_avatar(&bytes))
+            .run(move || decode::small_png("avatar", &bytes, AVATAR_SIDE, Fit::Cover))
             .await??;
         let normalized_size = normalized.len() as u64;
         let non_database_bytes = self.admit(normalized_size).await?;
@@ -318,44 +317,6 @@ fn visible_avatar(
         )
         .optional()?
         .ok_or(AppError::NotFound { resource: "avatar" })
-}
-
-fn normalize_avatar(bytes: &[u8]) -> AppResult<Vec<u8>> {
-    let format = image::guess_format(bytes)
-        .map_err(|_| AppError::validation("avatar", "must be a valid PNG, JPEG or WebP image"))?;
-    if !matches!(
-        format,
-        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP
-    ) {
-        return Err(AppError::validation(
-            "avatar",
-            "must be a PNG, JPEG or WebP image",
-        ));
-    }
-    let (image, _) =
-        decode::decode_untrusted(Cursor::new(bytes), bytes.len() as u64).map_err(|_| {
-            AppError::validation(
-                "avatar",
-                "image data is invalid, or too large to process safely",
-            )
-        })?;
-    let normalized = image
-        .resize_to_fill(
-            AVATAR_SIDE,
-            AVATAR_SIDE,
-            image::imageops::FilterType::Lanczos3,
-        )
-        .to_rgba8();
-    let mut output = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut output)
-        .write_image(
-            &normalized,
-            AVATAR_SIDE,
-            AVATAR_SIDE,
-            image::ExtendedColorType::Rgba8,
-        )
-        .map_err(|_| AppError::validation("avatar", "image could not be normalized"))?;
-    Ok(output)
 }
 
 #[cfg(test)]

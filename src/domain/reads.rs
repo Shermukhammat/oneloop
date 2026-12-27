@@ -36,6 +36,7 @@ use super::{
 };
 
 pub(super) use board::{checklist_item, task_view};
+pub(crate) use roadmap::day_start;
 pub use search::SearchQuery;
 pub(super) use task_activity::placed_event;
 
@@ -469,11 +470,13 @@ fn readable_projects(
     actor: &Actor,
 ) -> AppResult<Vec<ProjectView>> {
     let sql = if actor.is_admin {
-        "SELECT p.id,p.name,p.task_prefix,p.revision,1,1 FROM projects p WHERE p.deleted_at IS \
-                     NULL ORDER BY lower(p.name),p.id"
+        "SELECT p.id,p.name,p.task_prefix,p.revision,1,1,\
+                     EXISTS(SELECT 1 FROM offices o WHERE o.project_id=p.id) FROM projects p \
+                     WHERE p.deleted_at IS NULL ORDER BY lower(p.name),p.id"
     } else {
-        "SELECT p.id,p.name,p.task_prefix,p.revision,m.manage_roadmap,m.manage_board FROM \
-                     projects p JOIN project_memberships m ON m.project_id=p.id WHERE p.deleted_at IS NULL AND \
+        "SELECT p.id,p.name,p.task_prefix,p.revision,m.manage_roadmap,m.manage_board,\
+                     EXISTS(SELECT 1 FROM offices o WHERE o.project_id=p.id) FROM projects p \
+                     JOIN project_memberships m ON m.project_id=p.id WHERE p.deleted_at IS NULL AND \
                      m.user_id=?1 ORDER BY lower(p.name),p.id"
     };
     let mut statement = connection.prepare_cached(sql)?;
@@ -522,6 +525,7 @@ fn project_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ProjectView> {
         revision: row.get(3)?,
         manage_roadmap: row.get(4)?,
         manage_board: row.get(5)?,
+        has_office: row.get(6)?,
     })
 }
 
@@ -550,7 +554,7 @@ fn users(
     project_id: &str,
 ) -> AppResult<Vec<UserView>> {
     let mut s=connection.prepare_cached("SELECT DISTINCT u.id,u.username,u.display_name,u.is_admin,u.is_active,u.avatar_blob_id,\
-                     u.revision FROM users u LEFT JOIN project_memberships m ON m.user_id=u.id WHERE \
+                     u.revision,u.is_agent FROM users u LEFT JOIN project_memberships m ON m.user_id=u.id WHERE \
                      m.project_id=?1 OR u.id=?2 ORDER BY u.is_active DESC,lower(u.display_name),u.id")?;
     Ok(s.query_map(params![project_id, actor.user_id], user_row)?
         .collect::<Result<Vec<_>, _>>()?)
@@ -558,7 +562,7 @@ fn users(
 fn user_view(connection: &rusqlite::Connection, user_id: &str) -> AppResult<UserView> {
     connection
         .query_row(
-        "SELECT id,username,display_name,is_admin,is_active,avatar_blob_id,revision FROM users WHERE id=?1",
+        "SELECT id,username,display_name,is_admin,is_active,avatar_blob_id,revision,is_agent FROM users WHERE id=?1",
             [user_id],
             user_row,
         )
@@ -573,6 +577,7 @@ fn user_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<UserView> {
         username: r.get(1)?,
         name: r.get(2)?,
         is_admin: r.get(3)?,
+        is_agent: r.get(7)?,
         is_active: r.get(4)?,
         revision: r.get(6)?,
     })

@@ -10,7 +10,8 @@ tarball's SHA-512 `integrity`, and the SHA-256 of every file. Paths in `files`
 are relative to the library's folder, and `src` is the file's path in the
 tarball. `derived` lists the files that don't come from the tarball: the
 Mermaid rebuild and its notices, and licenses taken from a fixed revision of an
-upstream repository.
+upstream repository. `type` is `module` for a library whose `.js` files are ES
+modules, as in its own `package.json`.
 
 `node scripts/vendor-audit.mjs` generates the `package.json` and
 `package-lock.json` in each folder from `vendor.json`, so that `npm audit` can

@@ -219,6 +219,7 @@ pub(super) fn delete_project(
         },
         now,
     )?;
+    crate::office::retire_agents(tx, &input.project_id, now)?;
     // RESTRICT edges and membership guards must not depend on cascade order.
     for table in ["tasks", "epics", "tracks"] {
         tx.execute(

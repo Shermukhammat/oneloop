@@ -67,8 +67,16 @@ pub struct NewUser {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum ActorSource {
-    BrowserSession { session_id: String },
-    McpGrant { grant_id: String },
+    BrowserSession {
+        session_id: String,
+    },
+    McpGrant {
+        grant_id: String,
+    },
+    /// An office agent, at work in a Claude Code chat of this connection.
+    OfficeKey {
+        connection_id: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -95,10 +103,21 @@ impl Actor {
 
     pub fn require_admin(&self) -> AppResult<()> {
         self.require_ready()?;
-        if !self.is_admin || matches!(self.source, ActorSource::McpGrant { .. }) {
+        if !self.is_admin {
             return Err(AppError::Forbidden);
         }
-        Ok(())
+        self.require_browser()
+    }
+
+    /// Only a person in the browser may do some things, never an app or an
+    /// agent on their behalf.
+    pub(crate) fn require_browser(&self) -> AppResult<()> {
+        match self.source {
+            ActorSource::BrowserSession { .. } => self.require_ready(),
+            ActorSource::McpGrant { .. } | ActorSource::OfficeKey { .. } => {
+                Err(AppError::Forbidden)
+            }
+        }
     }
 
     pub fn require_recent_auth(&self, now: i64) -> AppResult<()> {
@@ -116,14 +135,14 @@ impl Actor {
     pub fn session_id(&self) -> Option<&str> {
         match &self.source {
             ActorSource::BrowserSession { session_id } => Some(session_id),
-            ActorSource::McpGrant { .. } => None,
+            ActorSource::McpGrant { .. } | ActorSource::OfficeKey { .. } => None,
         }
     }
 
     pub fn mcp_grant_id(&self) -> Option<&str> {
         match &self.source {
             ActorSource::McpGrant { grant_id } => Some(grant_id),
-            ActorSource::BrowserSession { .. } => None,
+            ActorSource::BrowserSession { .. } | ActorSource::OfficeKey { .. } => None,
         }
     }
 }
@@ -179,6 +198,9 @@ pub(crate) fn refresh_actor_connection(
             if !valid {
                 return Err(AppError::Unauthorized);
             }
+        }
+        ActorSource::OfficeKey { connection_id } => {
+            crate::office::require_agent(connection, connection_id, &actor.user_id)?;
         }
     }
     fresh.require_ready()?;
@@ -339,6 +361,38 @@ fn insert_user(
     Ok(user)
 }
 
+/// What an agent's account has in place of a password hash: nothing a
+/// password could match. Sign-in and password changes skip agents anyway.
+const NO_PASSWORD: &str = "!";
+
+/// Adds the account of an office agent, which nobody signs in to. Returns its
+/// ID. The office picks a free username.
+pub(crate) fn insert_agent(
+    tx: &Transaction<'_>,
+    username: &str,
+    display_name: &str,
+    now: i64,
+    actor_user_id: &str,
+) -> AppResult<String> {
+    let id = Uuid::now_v7().to_string();
+    tx.execute(
+        "INSERT INTO users (id,username,display_name,password_hash,is_agent,
+                            password_changed_at,created_at,updated_at)
+         VALUES (?1,?2,?3,?4,1,?5,?5,?5)",
+        rusqlite::params![id, username, display_name, NO_PASSWORD, now],
+    )
+    .map_err(|error| map_user_write_error(error, "username is already in use"))?;
+    security_event(
+        tx,
+        &id,
+        Some(actor_user_id),
+        "account.created",
+        serde_json::json!({"isAdmin":false,"isAgent":true}),
+        now,
+    )?;
+    Ok(id)
+}
+
 /// Gives an account a new temporary password and ends its sessions and app
 /// access, for `oneloop user passwd`.
 pub(crate) fn reset_password(
@@ -351,7 +405,7 @@ pub(crate) fn reset_password(
     let username = normalize_username(username)?;
     let (user_id, is_admin): (String, bool) = tx
         .query_row(
-            "SELECT id,is_admin FROM users WHERE username=?1",
+            "SELECT id,is_admin FROM users WHERE username=?1 AND is_agent=0",
             [&username],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )

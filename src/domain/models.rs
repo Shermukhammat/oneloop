@@ -11,6 +11,8 @@ pub struct UserView {
     pub username: String,
     pub name: String,
     pub is_admin: bool,
+    /// An office agent, which works in the project but never signs in.
+    pub is_agent: bool,
     pub is_active: bool,
     pub avatar_url: Option<String>,
     pub revision: i64,
@@ -37,6 +39,8 @@ pub struct ProjectView {
     pub revision: i64,
     pub manage_roadmap: bool,
     pub manage_board: bool,
+    /// Whether the project has an office, a team of agents.
+    pub has_office: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]

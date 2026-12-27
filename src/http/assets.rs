@@ -23,11 +23,13 @@ use sha2::{Digest, Sha256};
 #[include = "views/**"]
 #[include = "styles/**"]
 #[include = "icons/**"]
+#[include = "models/**"]
 #[include = "vendor/**"]
 #[exclude = "**/.DS_Store"]
 #[exclude = "**/README*"]
 #[exclude = "**/*.md"]
 #[exclude = "**/*.json"]
+#[exclude = "**/*.d.ts"]
 #[exclude = "**/LICENSE*"]
 #[exclude = "**/REBUILD*"]
 #[exclude = "vendor/katex/fonts/*.ttf"]
@@ -38,7 +40,7 @@ struct FrontendAssets;
 
 /// The folders whose files the client loads by URL; `index.html` points into
 /// them through `/v/<version>/`. build.rs watches the same folders.
-const ASSET_DIRS: [&str; 5] = ["src", "views", "styles", "icons", "vendor"];
+const ASSET_DIRS: [&str; 6] = ["src", "views", "styles", "icons", "models", "vendor"];
 
 /// Names the embedded file set: a hash of each file's path and content hash.
 /// It changes with any served file, so browsers may keep `/v/<version>/`
@@ -192,9 +194,10 @@ async fn asset_response(
             .first_or_octet_stream()
             .to_string()
     };
-    // Fonts and images are compressed already.
+    // Fonts and images are compressed already; 3D models are not.
     let compress = file.data.len() > 1024
-        && (mime.starts_with("text/") || mime == "image/svg+xml")
+        && (mime.starts_with("text/")
+            || ["image/svg+xml", "model/gltf-binary"].contains(&mime.as_str()))
         && accepts_gzip(request);
     let gzip = if compress && !unchanged {
         gzip_body(digest, &file.data).await

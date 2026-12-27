@@ -1,6 +1,9 @@
 //! Read routes for comments, activity and the Inbox, and the live-update
 //! stream.
-use super::input::{ApiQuery, id_list};
+use super::{
+    input::{ApiQuery, id_list},
+    security::require_own_page,
+};
 use std::{collections::BTreeSet, convert::Infallible};
 
 use axum::{
@@ -150,14 +153,8 @@ async fn events(
     ApiQuery(query): ApiQuery<EventQuery>,
     headers: HeaderMap,
 ) -> AppResult<impl IntoResponse> {
-    // A page of another site, even one on a sibling subdomain, may not open
-    // streams with the person's cookie: each one would close one of theirs.
-    if headers
-        .get("sec-fetch-site")
-        .is_some_and(|site| !matches!(site.as_bytes(), b"same-origin" | b"none"))
-    {
-        return Err(AppError::Forbidden);
-    }
+    // Each stream opened elsewhere would close one of the person's own.
+    require_own_page(&headers)?;
     // Authentication middleware has already revalidated the session. The
     // initial reconciliation event makes Last-Event-ID a hint rather than a
     // promise of replay; authoritative reads repair missed messages.

@@ -101,6 +101,8 @@ pub(crate) async fn require_actor(
         *request.method(),
         axum::http::Method::GET | axum::http::Method::HEAD
     ) && ((path.starts_with("/api/users/") && path.ends_with("/avatar"))
+        || (path.starts_with("/api/projects/")
+            && (path.ends_with("/office/live") || path.ends_with("/office/logo")))
         || ((path.starts_with("/api/attachments/")
             || (path.starts_with("/api/projects/") && path.contains("/knowledge/")))
             && matches!(destination, Some("image" | "iframe"))));

@@ -20,7 +20,7 @@ import { NO_ASSIGNEE } from '../data/board-filters.js';
 /** @typedef {{id:string,key:string,earlierPrefixes:string[]}} NamedProject a project, whose `key` is its task prefix */
 
 /** Pages that show one project. Knowledge's address goes on after the project. */
-const PROJECT_PAGES = new Set(['board', 'roadmap', 'settings', 'knowledge']);
+const PROJECT_PAGES = new Set(['office', 'board', 'roadmap', 'settings', 'knowledge']);
 const OTHER_PAGES = new Set(['inbox', 'profile', 'users', 'storage']);
 /** What a project page's address has before its project, and the project. */
 const PROJECT_PART = new RegExp(`^(#/?(?:${[...PROJECT_PAGES].join('|')})/)[^/?]+`);
@@ -124,12 +124,12 @@ export function taskAddress(key, { commentId = null, file = null } = {}) {
 }
 
 /**
- * The address of a project's Board, Roadmap or Settings. The Board's adds the
+ * The address of a project's Office, Board, Roadmap or Settings. The Board's adds the
  * filters that are on, each list as comma-separated IDs in a fixed order. The
  * Roadmap's adds the scale picked there, which it leaves out while it fits
  * its work, and the epic whose panel is open.
  * Knowledge builds its own (`routeHash`).
- * @param {'board'|'roadmap'|'settings'} page @param {string} project its name in addresses, from `projectNameOf`
+ * @param {'office'|'board'|'roadmap'|'settings'} page @param {string} project its name in addresses, from `projectNameOf`
  * @param {{filters?:import('../data/board-filters.js').BoardFilters|null,scale?:string|null,epicId?:string|null}} [shown] what the page shows
  */
 export function projectAddress(page, project, { filters = null, scale = null, epicId = null } = {}) {

@@ -1,13 +1,17 @@
-//! Decoding of untrusted PNG, JPEG and WebP files for avatars and thumbnails.
+//! Decoding of untrusted PNG, JPEG and WebP files for avatars, thumbnails and
+//! office logos.
 //! The JPEG and WebP decoders take no allocation limit, so an estimate from
 //! the file's header refuses an image before any pixels are decoded when the
 //! decode would need more memory than one decode may use.
 
-use std::io::{BufRead, Read, Seek, SeekFrom};
+use std::io::{BufRead, Cursor, Read, Seek, SeekFrom};
 
 use image::{
-    DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, metadata::Orientation,
+    DynamicImage, ImageDecoder, ImageEncoder, ImageError, ImageFormat, ImageReader, Limits,
+    imageops::FilterType, metadata::Orientation,
 };
+
+use crate::{AppError, AppResult};
 
 /// The longest side of an image the server decodes.
 pub(super) const MAX_SIDE: u32 = 8192;
@@ -39,6 +43,54 @@ pub(super) fn decode_untrusted<R: BufRead + Seek>(
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let image = DynamicImage::from_decoder(decoder).map_err(failure)?;
     Ok((image, orientation))
+}
+
+/// How `small_png` fits a picture into its square.
+#[derive(Clone, Copy)]
+pub(crate) enum Fit {
+    /// It fills the square, and what stands out is cut off.
+    Cover,
+    /// It keeps its shape and stays whole.
+    Contain,
+}
+
+/// Makes a small PNG of an uploaded picture, at most `side` pixels wide and
+/// high. Errors name `field`.
+pub(crate) fn small_png(
+    field: &'static str,
+    bytes: &[u8],
+    side: u32,
+    fit: Fit,
+) -> AppResult<Vec<u8>> {
+    let refused = |message: &str| AppError::validation(field, message);
+    let format = image::guess_format(bytes)
+        .map_err(|_| refused("must be a valid PNG, JPEG or WebP image"))?;
+    if !matches!(
+        format,
+        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP
+    ) {
+        return Err(refused("must be a PNG, JPEG or WebP image"));
+    }
+    let (image, _) = decode_untrusted(Cursor::new(bytes), bytes.len() as u64)
+        .map_err(|_| refused("image data is invalid, or too large to process safely"))?;
+    let small = match fit {
+        Fit::Cover => image.resize_to_fill(side, side, FilterType::Lanczos3),
+        Fit::Contain if image.width() > side || image.height() > side => {
+            image.resize(side, side, FilterType::Lanczos3)
+        }
+        Fit::Contain => image,
+    }
+    .to_rgba8();
+    let mut output = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut output)
+        .write_image(
+            &small,
+            small.width(),
+            small.height(),
+            image::ExtendedColorType::Rgba8,
+        )
+        .map_err(|_| refused("image could not be normalized"))?;
+    Ok(output)
 }
 
 /// The decoder of an image of `size` bytes, once its header shows that the

@@ -77,7 +77,7 @@ impl AuthService {
                     .query_row(
                         "SELECT id,username,display_name,password_hash,is_admin,is_active,
                                 must_change_password,revision,password_changed_at
-                         FROM users WHERE username=?1",
+                         FROM users WHERE username=?1 AND is_agent=0",
                         [lookup_name],
                         |row| {
                             Ok(LoginUser {

@@ -4,7 +4,7 @@ use super::validation::{date, optional_date};
 use super::*;
 use crate::collaboration::record_follow_up_activity_tx;
 
-pub(super) fn create_track(
+pub(crate) fn create_track(
     tx: &Transaction<'_>,
     actor: &Actor,
     input: TrackCreate,

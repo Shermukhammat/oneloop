@@ -15,7 +15,7 @@ const BATCH: i64 = 500;
 /// expressions in migrations/0001_initial.sql exactly: SQLite uses an
 /// expression index only for the same expression, so another spelling, or a
 /// parameter in place of `2592000`, scans the whole table without an error.
-const PRUNES: [(&str, i64); 11] = [
+const PRUNES: [(&str, i64); 13] = [
     (
         "DELETE FROM outbox_messages WHERE rowid IN (SELECT rowid FROM outbox_messages WHERE delivered_at<=?1 AND rowid<>(SELECT MAX(rowid) FROM outbox_messages) LIMIT ?2)",
         7 * DAY,
@@ -60,6 +60,16 @@ const PRUNES: [(&str, i64); 11] = [
     (
         "DELETE FROM mcp_file_transfers WHERE rowid IN (SELECT rowid FROM mcp_file_transfers WHERE expires_at<=?1 LIMIT ?2)",
         0,
+    ),
+    // An office's chats and what was said there. Tasks and comments keep the
+    // work itself.
+    (
+        "DELETE FROM office_messages WHERE rowid IN (SELECT rowid FROM office_messages WHERE created_at<=?1 LIMIT ?2)",
+        90 * DAY,
+    ),
+    (
+        "DELETE FROM office_chats WHERE rowid IN (SELECT rowid FROM office_chats WHERE last_seen_at<=?1 LIMIT ?2)",
+        90 * DAY,
     ),
 ];
 
@@ -128,15 +138,21 @@ mod tests {
         let (_root, connection) = migrated_connection();
         let mut checked = 0;
         for (sql, _) in PRUNES {
-            for table in ["sessions", "mcp_tokens", "mcp_grants"] {
+            for (table, index) in [
+                ("sessions", "sessions_retention_idx"),
+                ("mcp_tokens", "mcp_tokens_retention_idx"),
+                ("mcp_grants", "mcp_grants_retention_idx"),
+                ("office_messages", "office_messages_age_idx"),
+                ("office_chats", "office_chats_age_idx"),
+            ] {
                 if sql.starts_with(&format!("DELETE FROM {table} ")) {
                     let plan = query_plan(&connection, sql);
-                    assert!(plan.contains(&format!("{table}_retention_idx")), "{plan}");
+                    assert!(plan.contains(index), "{plan}");
                     checked += 1;
                 }
             }
         }
-        assert_eq!(checked, 3, "a prune of an indexed table was not found");
+        assert_eq!(checked, 5, "a prune of an indexed table was not found");
     }
 
     #[tokio::test]

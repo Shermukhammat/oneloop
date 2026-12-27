@@ -5,12 +5,11 @@ mod activity;
 mod comments;
 mod inbox;
 
-use comments::{
-    create_comment, delete_comment, edit_comment, restore_comment, show_deleted_comment,
-};
+use comments::{delete_comment, edit_comment, restore_comment, show_deleted_comment};
 use inbox::{InboxChange, inbox_bulk_change, inbox_item_change};
 
 pub(crate) use activity::{card_activity, changes_activity};
+pub(crate) use comments::{COMMENT_MAX, create_comment};
 pub(crate) use inbox::enqueue_inbox_change_tx;
 
 use std::collections::BTreeSet;

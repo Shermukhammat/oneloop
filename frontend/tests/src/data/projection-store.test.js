@@ -7,7 +7,7 @@ const bootstrap = () => ({
   view: 'board', timeZone: 'Asia/Tashkent',
   session: { userId: 'u1', username: 'taylorwu', name: 'Nico', isAdmin: false },
   users: [{ id:'u1', username:'taylorwu', name:'Nico', isAdmin:false, isActive:true, revision:2 }],
-  projects: [{ id:'p1', name:'Birch Grove', taskPrefix:'BIR', revision:3 }],
+  projects: [{ id:'p1', name:'Birch Grove', taskPrefix:'BIR', hasOffice:true, revision:3 }],
   memberships: [{ projectId:'p1', userId:'u1', manageRoadmap:true, manageBoard:false, revision:1 }],
   tracks: [{ id:'tr1', projectId:'p1', name:'Web', position:1, revision:1 }],
   epics: [{ id:'e1', projectId:'p1', trackId:'tr1', title:'Launch', description:'Plan', startDate:'2026-09-20', endDate:null, state:'active', position:1, taskDone:0, taskTotal:1, revision:4 }],
@@ -22,6 +22,7 @@ test('bootstrap hydrates one stable legacy root and performs explicit wire mappi
   assert.equal(data.tasks, tasks);
   assert.equal(data.timeZone, 'Asia/Tashkent');
   assert.equal(data.session.userId, 'u1');
+  assert.deepEqual([data.users[0].agent, data.projects[0].hasOffice], [false, true]);
   assert.deepEqual(data.projects[0].members[0].permissions, ['manage_roadmap']);
   assert.equal(data.tasks[0].id, 'BIR-001');
   assert.equal(data.tasks[0].internalId, 'opaque-task');

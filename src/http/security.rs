@@ -290,6 +290,18 @@ pub(crate) fn require_canonical_origin(
     Ok(())
 }
 
+/// Refuses a page of another site, even one on a sibling subdomain, that opens
+/// a stream with the person's cookie.
+pub(crate) fn require_own_page(headers: &HeaderMap) -> AppResult<()> {
+    if headers
+        .get("sec-fetch-site")
+        .is_some_and(|site| !matches!(site.as_bytes(), b"same-origin" | b"none"))
+    {
+        return Err(AppError::Forbidden);
+    }
+    Ok(())
+}
+
 pub(crate) fn session_cookie_name(public_url: &Url) -> &'static str {
     if public_url.scheme() == "https" {
         HTTPS_SESSION_COOKIE

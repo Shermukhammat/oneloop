@@ -687,11 +687,12 @@ select:focus-visible, input:focus-visible, textarea:focus-visible {
 .check.user-admin { margin-bottom: 5px; }
 .check.user-active { margin-bottom: 14px; }
 
-.menu { position: fixed; min-width: 150px; background: var(--surface-glass); backdrop-filter: blur(32px) saturate(160%); -webkit-backdrop-filter: blur(32px) saturate(160%); border: 1px solid rgb(var(--tone-rgb) / 0.12); border-radius: 14px; box-shadow: var(--shadow-modal); padding: 6px; z-index: 95; animation: modal-in var(--motion-fast) var(--ease-out); }
+.menu { position: fixed; width: max-content; min-width: 150px; background: var(--surface-glass); backdrop-filter: blur(32px) saturate(160%); -webkit-backdrop-filter: blur(32px) saturate(160%); border: 1px solid rgb(var(--tone-rgb) / 0.12); border-radius: 14px; box-shadow: var(--shadow-modal); padding: 6px; z-index: 95; animation: modal-in var(--motion-fast) var(--ease-out); }
 .menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; background: none; border: 0; border-radius: 8px; color: var(--ink-soft); font-family: var(--font-sans); font-size: var(--text-ui); text-align: left; cursor: pointer; transition: background 0.1s; }
 .menu button:hover { background: rgb(var(--tone-rgb) / 0.07); color: var(--ink); }
 .menu .sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .menu .tag { margin-left: auto; }
+.menu-icon { display: flex; flex-shrink: 0; }
 
 
 /* ---------- task page ---------- */

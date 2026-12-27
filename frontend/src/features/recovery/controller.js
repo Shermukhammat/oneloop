@@ -868,7 +868,7 @@ export function leaveAdminPage(data, app, previous) {
  * @param {any} data @param {any} app @param {any} previous @param {string} [name] the project's name before the refresh
  */
 export function leaveUnavailableProject(data, app, previous, name) {
-  if (!previous?.projectId || !['roadmap','board','task'].includes(previous.view)
+  if (!previous?.projectId || !['office','roadmap','board','task'].includes(previous.view)
       || data.projects.some((project) => project.id === previous.projectId)) return false;
   // Nothing typed there can be saved any more, so this never asks first.
   app.nav('board',{discard:true,projectId:data.projects[0]?.id});

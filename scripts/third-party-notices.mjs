@@ -72,7 +72,9 @@ const browserLicenses = {
   'marked-footnote': 'MIT',
   'marked-katex-extension': 'MIT',
   mermaid: 'MIT',
+  onest: 'OFL-1.1',
   pdfjs: 'Apache-2.0; bundled fonts and CMaps under their own licenses',
+  three: 'MIT',
 };
 const vendor = vendorPackages();
 for (const { directory, name, version } of vendor) {
