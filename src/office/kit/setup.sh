@@ -130,6 +130,15 @@ OFFICE_FILE
   printf 'Connected to the office of %s.\n\n' "$project"
   printf '1. Open a new Claude Code chat in this folder.\n'
   printf '2. Type /office and what you want done.\n'
+
+  # An agent file with a list of tools gives its agent no others.
+  for agent in .claude/agents/*.md; do
+    if grep -q '^tools:' "$agent" 2>/dev/null && ! grep -q mcp__office "$agent"; then
+      printf '\nSome agents in .claude/agents have a list of tools. Add mcp__office__create_task\n'
+      printf 'to it, so that they can add tasks. An agent that leads a team needs mcp__office.\n'
+      break
+    fi
+  done
 }
 
 main

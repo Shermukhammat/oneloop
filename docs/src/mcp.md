@@ -264,7 +264,9 @@ such as `/office Marketing`.
 
 The lead can also start agents of your own from `.claude/agents/`. The office
 shows each one as the team's agent with that name or role: `designer` as the
-designer, `qa` as the tester.
+designer, `qa` as the tester. If such a file has a `tools` list, its agent has no
+other tools. Add `mcp__office__create_task` to the list, so that the agent can
+add tasks, or `mcp__office` if it leads a team.
 
 Everyone connects their own folders, on each computer that they work on. Your
 orders go only to your own chats.

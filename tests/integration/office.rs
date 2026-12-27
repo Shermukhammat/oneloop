@@ -1787,6 +1787,14 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
     };
     write(settings, &own_settings.to_string());
     write(servers, "{ not json");
+    // This folder's own tester has only the tools of its list.
+    let agents = folder.join(".claude/agents");
+    std::fs::create_dir(&agents).unwrap();
+    let tester = |tools: &str| {
+        let file = format!("---\nname: qa\ntools: {tools}\n---\nYou test.\n");
+        std::fs::write(agents.join("qa.md"), file).unwrap();
+    };
+    tester("Read, Bash");
 
     // Programs as a computer with Windows has them. Its python3 only offers to
     // install one, `wslpath` tells where Windows finds a folder, and a folder
@@ -1858,6 +1866,7 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         code == 0 && words.starts_with("Connected to the office of Project."),
         "{error}"
     );
+    assert!(words.contains("Add mcp__office__create_task"), "{words}");
     assert_eq!(
         read(settings)["permissions"]["allow"],
         json!(["Bash(npm test)", "mcp__office"])
@@ -1902,8 +1911,11 @@ async fn the_setup_command_joins_a_folders_settings_and_takes_itself_out() {
         "wslpath",
         r"printf '%s\n' '\\wsl.localhost\Ubuntu\home\mia\my app'",
     );
-    let (code, _, error) = run(command().await, "").await;
+    tester("Read, Bash, mcp__office__create_task");
+    let (code, words, error) = run(command().await, "").await;
     assert_eq!(code, 0, "{error}");
+    assert!(words.ends_with("what you want done.\n"), "{words}");
+    std::fs::remove_dir_all(&agents).unwrap();
     assert_eq!(
         helper(),
         r#"cat .claude/office/headers.json || type "\\wsl.localhost\Ubuntu\home\mia\my app\.claude\office\headers.json""#
